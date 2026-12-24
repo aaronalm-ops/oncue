@@ -24,7 +24,7 @@ export type PadTone = 'shimmer' | 'warm' | 'glass' | 'air'
 export const PAD_TONES: Array<{ id: PadTone; name: string; blurb: string }> = [
   { id: 'shimmer', name: 'Shimmer', blurb: 'Full and bright, a high layer that swells' },
   { id: 'warm', name: 'Warm', blurb: 'Round and soft, sits under everything' },
-  { id: 'glass', name: 'Glass', blurb: 'Heavenly — high sines over a light bed' },
+  { id: 'glass', name: 'Glass', blurb: 'Heavenly: high sines over a light bed' },
   { id: 'air', name: 'Air', blurb: 'The softest: pure tones, almost all wash' },
 ]
 

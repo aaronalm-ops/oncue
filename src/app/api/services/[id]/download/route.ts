@@ -5,7 +5,7 @@ import { createClient, getAuthUser } from '@/lib/supabase/server'
  *  (in the app's look), not raw JSON. */
 function htmlError(serviceId: string, title: string, detail: string, status: number) {
   const html = `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${title} — OnCue</title></head>
+<title>${title} · OnCue</title></head>
 <body style="margin:0;background:#000;color:#fff;font-family:system-ui,sans-serif;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px">
 <div style="max-width:26rem;text-align:center">
 <p style="font-weight:600;font-size:16px;margin:0 0 10px">${title}</p>
@@ -53,7 +53,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
     return htmlError(
       id,
       'Original chart file not available',
-      'This chart was uploaded before file storage was set up, so the original Excel was never kept. An admin can restore it by re-uploading the same chart file — the service merges in place (notes and links are kept) and the file is stored this time.',
+      'This chart was uploaded before file storage was set up, so the original Excel was never kept. An admin can restore it by re-uploading the same chart file. Notes and links are kept, and the file is stored this time.',
       404,
     )
   }

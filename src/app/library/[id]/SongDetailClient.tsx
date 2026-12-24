@@ -1,5 +1,6 @@
 'use client'
 
+import { InstinctIcon } from '@/components/InstinctIcon'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -177,9 +178,7 @@ export default function SongDetailClient({ song, versions: versionsProp, canMana
           <Link href="/"
             className="w-8 h-8 rounded-full bg-zinc-900 border border-zinc-800 flex items-center justify-center active:bg-zinc-800 transition-colors shrink-0"
             aria-label="Home">
-            <svg className="w-4 h-4 text-zinc-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
-            </svg>
+            <InstinctIcon name="home" size={16} className="text-zinc-400" />
           </Link>
           {editingMeta ? (
             <div className="min-w-0 ml-1 flex-1 space-y-1.5">
@@ -234,9 +233,9 @@ export default function SongDetailClient({ song, versions: versionsProp, canMana
             services at all blocks it. */}
         {(() => {
           const blocker = !hasReviewed
-            ? 'Add chords to this song first — nothing to put on screen yet'
+            ? 'Add chords to this song first'
             : !liveTarget
-              ? 'Create a service first — there’s nothing to go live into'
+              ? 'Create a service first'
               : null
           return (
             <div className="mt-4">
@@ -251,7 +250,7 @@ export default function SongDetailClient({ song, versions: versionsProp, canMana
                 {shareBusy
                   ? 'Working…'
                   : isSharedLive
-                    ? 'Live now on everyone’s screen — tap to end'
+                    ? 'Live now on everyone’s screen. Tap to end'
                     : liveTarget?.isToday
                       ? 'Share live to today’s service'
                       : `Share live to ${liveTarget?.label ?? 'the next'}’s service`}

@@ -2,6 +2,12 @@ import { createClient, getAuthUser } from '@/lib/supabase/server'
 import { notFound } from 'next/navigation'
 import LiveSyncClient from './LiveSyncClient'
 import { fetchServiceBundle } from '@/lib/service-bundle'
+import { fetchChartVersion } from '@/lib/chart-views'
+import RecordView from '@/components/RecordView'
+import type { Viewport } from 'next'
+
+// No pinch-zoom on stage: a stray pinch mid-song would lose the controls.
+export const viewport: Viewport = { maximumScale: 1, userScalable: false }
 
 export default async function LivePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -10,7 +16,10 @@ export default async function LivePage({ params }: { params: Promise<{ id: strin
   const user = await getAuthUser(supabase) // local JWT validation (P1)
 
   // v20: ONE round trip — service, songs, profile, session state, impromptu, chords.
-  const bundle = await fetchServiceBundle(supabase, id, user!.id)
+  const [bundle, chartVersion] = await Promise.all([
+    fetchServiceBundle(supabase, id, user!.id),
+    fetchChartVersion(supabase, id),
+  ])
   if (!bundle) notFound()
   const { service, profile, sessionState, chords } = bundle
 
@@ -39,6 +48,8 @@ export default async function LivePage({ params }: { params: Promise<{ id: strin
   const isEditor = true // v6: any member can map sections
 
   return (
+    <>
+    <RecordView serviceId={id} version={chartVersion} />
     <LiveSyncClient
       serviceId={id}
       userId={user!.id}
@@ -54,5 +65,6 @@ export default async function LivePage({ params }: { params: Promise<{ id: strin
       initialImpromptu={initialImpromptu}
       preferredKey={profile?.preferred_key ?? null}
     />
+    </>
   )
 }

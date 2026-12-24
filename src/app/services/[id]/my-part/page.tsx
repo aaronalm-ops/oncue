@@ -2,6 +2,12 @@ import { createClient, getAuthUser } from '@/lib/supabase/server'
 import { notFound } from 'next/navigation'
 import MyPartClient from './MyPartClient'
 import { fetchServiceBundle } from '@/lib/service-bundle'
+import { fetchChartVersion } from '@/lib/chart-views'
+import RecordView from '@/components/RecordView'
+import type { Viewport } from 'next'
+
+// No pinch-zoom on stage: a stray pinch mid-song would lose the controls.
+export const viewport: Viewport = { maximumScale: 1, userScalable: false }
 
 export default async function MyPartPage({
   params,
@@ -16,7 +22,10 @@ export default async function MyPartPage({
   const user = await getAuthUser(supabase) // local JWT validation (P1)
 
   // v20: ONE round trip — service, songs, profile, notes, chords, tempo.
-  const bundle = await fetchServiceBundle(supabase, id, user!.id)
+  const [bundle, chartVersion] = await Promise.all([
+    fetchServiceBundle(supabase, id, user!.id),
+    fetchChartVersion(supabase, id),
+  ])
   if (!bundle) notFound()
   const { service, profile, notes, chords } = bundle
 
@@ -49,6 +58,8 @@ export default async function MyPartPage({
   const initialPane = one(sp.pane) === 'chords' ? 'chords' : 'part'
 
   return (
+    <>
+    <RecordView serviceId={id} version={chartVersion} />
     <MyPartClient
       serviceId={id}
       songs={sortedSongs}
@@ -65,5 +76,6 @@ export default async function MyPartPage({
       canMapSections={isEditor}
       preferredKey={profile?.preferred_key ?? null}
     />
+    </>
   )
 }

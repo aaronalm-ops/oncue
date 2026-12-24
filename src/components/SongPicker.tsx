@@ -110,10 +110,10 @@ export default function SongPicker({
             <button
               onClick={() => pick({ library_song_id: null, title: q, hasChords: false })}
               disabled={busy}
-              className="w-full text-left px-3 py-2.5 bg-zinc-950 active:bg-zinc-900 disabled:opacity-50"
+              className="w-full text-left px-3 py-2.5 bg-surface active:bg-raised disabled:opacity-50"
             >
               <span className="text-sm text-purple-400">+ Add &ldquo;{q}&rdquo;</span>
-              <span className="ml-2 text-[10px] text-amber-500">new — needs chords</span>
+              <span className="ml-2 text-[10px] text-amber-500">new · needs chords</span>
             </button>
           )}
         </div>

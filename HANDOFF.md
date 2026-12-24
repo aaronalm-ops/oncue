@@ -105,3 +105,14 @@ Tabs are level; the ACTIVE tab lifts its icon into a purple disc (CSS transition
 - Deploy = run new SQL in Supabase editor FIRST, then `git add -A && git commit && git push` (Vercel auto-deploys). Aaron runs these himself — always give him the exact commands.
 - Two stray duplicate PDFs in `chord-samples/` (`-2f2f2258`, `-446248bb` suffixes) are junk; deletable.
 - Keep answers concise; Aaron prefers direct, step-by-step instructions for anything operational.
+
+## 24 Dec 2026: pedal, design pass, new-chart tags (branch feature/pedal-design-seen)
+
+- **SQL:** `supabase/v23_service_views.sql` (table `service_views`, RPCs `record_service_view`, `my_unseen_charts`, `service_seen_by`). The app runs without it: no tags, no unopened-chart dot, no "Seen by". Chart version = `services.uploaded_at`, which `ingest_chart` already bumps. Tags cover today onwards only; setlist drafts never count.
+- **Pedal:** `src/lib/pedal.ts` (keys, one press per tap) and `use-pedal.ts` (listener for Stage View and Live). In Live the pedal moves by song, the buttons still move by section. The pedal rests while an impromptu covers the chart.
+- **Saving moves:** `latest-saver.ts` + `session-position.ts`. One write at a time, newest position wins, three retries, then the status reads OFF. Someone else's move cancels ours.
+- **Design system:** documented at the top of `globals.css` (accent, page/surface/raised, three corner sizes). Icons: `InstinctIcon.tsx`, copied unchanged from the brand folder.
+- **Zoom:** on by default; `my-part/page.tsx` and `live/page.tsx` lock it.
+- **Delete service** now lives at the bottom of the service page (master and admin).
+- **Em dashes** remain in the upload files (`api/upload/route.ts`, `UploadButton.tsx`, `ChordUploadQueue.tsx`, `parser.ts`) and one line of `services/[id]/chords/[songId]/page.tsx`, left alone while song matching was in progress.
+- Checks: `npm run test:live` is new.

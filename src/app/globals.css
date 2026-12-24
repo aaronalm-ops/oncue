@@ -1,11 +1,31 @@
 @import "tailwindcss";
 
+/* The design system, in one place.
+ *
+ * Accent       one colour, purple. bg-accent is the solid; lighter and darker
+ *              purples are only for text on black and for the hero gradients.
+ *              Amber and red are signals (key change, needs attention, delete).
+ * Backgrounds  three levels: page (black), surface (cards, sheets, fields),
+ *              raised (buttons and chips on a surface).
+ * Corners      three sizes plus the circle: rounded-lg for chips, rounded-xl for
+ *              buttons, fields and rows, rounded-2xl for cards and sheets.
+ * Icons        components/InstinctIcon.tsx where the family has a drawing. */
 @theme inline {
   --font-sans: var(--font-geist);
+  --color-accent: var(--color-purple-600);
+  --color-page: var(--color-black);
+  --color-surface: var(--color-zinc-900);
+  --color-raised: var(--color-zinc-800);
 }
 
 * {
   -webkit-tap-highlight-color: transparent;
+}
+
+/* iPhones zoom the page into any field with text under 16px. That was masked
+   while zoom was off everywhere; Stage View and Live still lock it. */
+@supports (-webkit-touch-callout: none) {
+  body:not(:has([data-stage])) :is(input:not([type='range']), textarea, select) { font-size: 16px; }
 }
 
 body {

@@ -76,7 +76,7 @@ export default function ChordSheetViewer({ body, storedKey, initialKey, libraryS
           </span>
           <span className={`text-[10px] leading-tight ${hc ? 'text-zinc-500' : 'text-zinc-500'}`}>
             {hint.mode === 'capo'
-              ? `capo up — chords shown in ${shownKey}`
+              ? `chords shown in ${shownKey}`
               : `play in ${shownKey}, sounds in ${sounding}`}
           </span>
         </div>
@@ -111,7 +111,7 @@ export default function ChordSheetViewer({ body, storedKey, initialKey, libraryS
       ) : (
         storedKey === null && (
           <p className={`mb-3 text-[11px] ${hc ? 'text-zinc-600' : 'text-zinc-600'}`}>
-            No key set for this sheet — transpose unavailable. An editor can set it in the review screen.
+            No key set for this sheet, so it can’t be transposed. An editor can set it in the review screen.
           </p>
         )
       )}

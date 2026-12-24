@@ -1,5 +1,6 @@
 'use client'
 
+import { InstinctIcon } from '@/components/InstinctIcon'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -183,9 +184,7 @@ export default function LibraryClient({ songs: initial, role, pendingUploads, at
                   onClick={() => setShowAdd(true)}
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-600 text-white text-sm font-semibold active:bg-purple-700 transition-colors"
                 >
-                  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-                  </svg>
+                  <InstinctIcon name="create" size={14} />
                   Add Song
                 </button>
               )}
@@ -205,9 +204,7 @@ export default function LibraryClient({ songs: initial, role, pendingUploads, at
 
         {/* Search */}
         <div className="relative mb-5">
-          <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-          </svg>
+          <InstinctIcon name="search" size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-600" />
           <input
             type="text"
             value={query}
@@ -244,7 +241,7 @@ export default function LibraryClient({ songs: initial, role, pendingUploads, at
               const inner = (
                 <>
                   {selectMode && (
-                    <span className={`w-5 h-5 rounded-md border flex items-center justify-center shrink-0 ${
+                    <span className={`w-5 h-5 rounded-lg border flex items-center justify-center shrink-0 ${
                       isSelected ? 'bg-purple-600 border-purple-600' : 'border-zinc-600'
                     }`}>
                       {isSelected && (

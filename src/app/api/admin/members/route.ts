@@ -88,7 +88,7 @@ export async function DELETE(request: NextRequest) {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
   if (!serviceKey || !supabaseUrl) {
     return NextResponse.json(
-      { error: 'SUPABASE_SERVICE_ROLE_KEY is not configured — cannot fully remove a member. Add it to the environment and retry.' },
+      { error: 'SUPABASE_SERVICE_ROLE_KEY is not configured, so a member cannot be fully removed. Add it to the environment and retry.' },
       { status: 500 }
     )
   }

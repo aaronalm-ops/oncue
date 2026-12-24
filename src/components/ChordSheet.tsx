@@ -85,7 +85,7 @@ function ChordBadge({ chord, hc, size }: { chord: string; hc: boolean; size: 'sm
       className={`font-bold ${size === 'sm' ? 'text-[0.85em] leading-none mb-0.5' : ''} ${
         hc ? 'text-black' : 'text-amber-300'
       } ${known ? '' : 'underline decoration-dotted decoration-red-400 underline-offset-2'}`}
-      title={known ? undefined : 'Unrecognised chord — not transposed'}
+      title={known ? undefined : 'Unrecognised chord, not transposed'}
     >
       {chord}
     </span>

@@ -8,16 +8,10 @@ import { fetchServiceBundle } from '@/lib/service-bundle'
 import LeaderBadge from '@/components/LeaderBadge'
 import { buildYouTubePlaylist, extractYouTubeId } from '@/lib/youtube'
 import type { AppTeam } from '@/lib/types'
-
-const DAY_GRADIENT: Record<string, string> = {
-  THURSDAY: 'from-purple-900/30 to-transparent',
-  SATURDAY: 'from-violet-900/20 to-transparent',
-}
-
-const DAY_BADGE: Record<string, string> = {
-  THURSDAY: 'bg-purple-500/10 text-purple-400 border-purple-500/20',
-  SATURDAY: 'bg-violet-500/10 text-violet-400 border-violet-500/20',
-}
+import { fetchChartVersion } from '@/lib/chart-views'
+import RecordView from '@/components/RecordView'
+import SeenBy from '@/components/SeenBy'
+import DeleteService from '@/components/DeleteService'
 
 export default async function ServicePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -31,7 +25,10 @@ export default async function ServicePage({ params }: { params: Promise<{ id: st
   // v20: ONE round trip for the whole hub — service, leader, picker options,
   // the viewer's role, songs and the light chord resolution (badges only).
   // This page used to make five, one after another.
-  const bundle = await fetchServiceBundle(supabase, id, user!.id, { light: true })
+  const [bundle, chartVersion] = await Promise.all([
+    fetchServiceBundle(supabase, id, user!.id, { light: true }),
+    fetchChartVersion(supabase, id),
+  ])
   if (!bundle) notFound()
   const { service, leader, profile } = bundle
 
@@ -48,8 +45,6 @@ export default async function ServicePage({ params }: { params: Promise<{ id: st
 
   const date = new Date(service.service_date + 'T00:00:00')
   const dateLabel = date.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
-  const gradient = DAY_GRADIENT[service.day_of_week] ?? 'from-zinc-900/30 to-transparent'
-  const badge = DAY_BADGE[service.day_of_week] ?? 'bg-zinc-800 text-zinc-400 border-zinc-700'
 
   // Which songs have chords available (via confirmed link, or title match)?
   // Gated to editors until the parser rollout opens chords to everyone.
@@ -70,6 +65,7 @@ export default async function ServicePage({ params }: { params: Promise<{ id: st
 
   return (
     <div className="min-h-screen bg-black text-white">
+      <RecordView serviceId={id} version={chartVersion} />
       <div className="max-w-lg mx-auto px-4 pt-12 pb-32 space-y-8">
 
         <div>
@@ -82,8 +78,8 @@ export default async function ServicePage({ params }: { params: Promise<{ id: st
             All services
           </Link>
 
-          <div className={`rounded-2xl bg-gradient-to-b ${gradient} p-5 border border-zinc-800/50`}>
-            <span className={`inline-block text-xs font-semibold px-2.5 py-0.5 rounded-full border mb-3 ${badge}`}>
+          <div className={`rounded-2xl bg-gradient-to-b from-purple-900/30 to-transparent p-5 border border-zinc-800/50`}>
+            <span className={`inline-block text-xs font-semibold px-2.5 py-0.5 rounded-full border mb-3 bg-purple-500/10 text-purple-400 border-purple-500/20`}>
               {service.day_of_week.charAt(0) + service.day_of_week.slice(1).toLowerCase()}
             </span>
             <h1 className="text-2xl font-bold leading-tight">{dateLabel}</h1>
@@ -104,6 +100,7 @@ export default async function ServicePage({ params }: { params: Promise<{ id: st
               canEdit={canEdit}
               hasLeader={!!leader}
             />
+            {canEdit && chartVersion && <SeenBy serviceId={id} />}
           </div>
         </div>
 
@@ -124,7 +121,7 @@ export default async function ServicePage({ params }: { params: Promise<{ id: st
             <div className="min-w-0">
               <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-purple-200/90 mb-0.5">Start here</p>
               <p className="font-bold text-white text-lg leading-tight">Stage View</p>
-              <p className="text-purple-200/80 text-[13px] leading-snug">Your part + chords — the whole service in one place</p>
+              <p className="text-purple-200/80 text-[13px] leading-snug">Your part and chords in one place</p>
             </div>
             <svg className="w-5 h-5 text-white/80 ml-auto shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
@@ -202,10 +199,10 @@ export default async function ServicePage({ params }: { params: Promise<{ id: st
                   >
                     <span className="flex-1 min-w-0 text-sm font-medium truncate">{s.title}</span>
                     {s.in_chart === false && (
-                      <span className="shrink-0 text-[9px] font-semibold px-1.5 py-0.5 rounded bg-amber-950 text-amber-500 border border-amber-900">not in chart</span>
+                      <span className="shrink-0 text-[9px] font-semibold px-1.5 py-0.5 rounded-lg bg-amber-950 text-amber-500 border border-amber-900">not in chart</span>
                     )}
                     {s.scale && (
-                      <span className="shrink-0 text-[10px] font-black px-1.5 py-0.5 rounded bg-purple-600 text-white">{s.scale}</span>
+                      <span className="shrink-0 text-[10px] font-black px-1.5 py-0.5 rounded-lg bg-purple-600 text-white">{s.scale}</span>
                     )}
                     <svg className="w-4 h-4 text-zinc-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
@@ -267,8 +264,12 @@ export default async function ServicePage({ params }: { params: Promise<{ id: st
           </a>
         ) : (
           <p className="text-zinc-700 text-xs py-2">
-            No conductor chart uploaded yet — the download appears once the Excel is in.
+            No conductor chart uploaded yet. The download appears once the Excel is in.
           </p>
+        )}
+
+        {(role === 'master' || role === 'admin') && (
+          <DeleteService serviceId={id} filename={service.source_filename} />
         )}
       </div>
     </div>

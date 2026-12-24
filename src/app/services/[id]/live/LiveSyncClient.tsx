@@ -2,7 +2,9 @@
 
 import { useEffect, useState, useRef } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { isPedalNext, isPedalPrev } from '@/lib/pedal'
+import { usePedal } from '@/lib/use-pedal'
+import { clampPosition, stepSection, stepSong, type LivePosition } from '@/lib/live-position'
+import { createPositionSaver } from '@/lib/session-position'
 import Link from 'next/link'
 import ChordsPane from '@/components/ChordsPane'
 import ChordSheetViewer from '@/components/ChordSheetViewer'
@@ -48,7 +50,6 @@ export default function LiveSyncClient({ serviceId, userId, songs, instruments, 
   const [viewInstrument, setViewInstrument] = useState(userInstrument ?? instruments[0] ?? null)
   const [notesOpen, setNotesOpen] = useState(false)
   const [pressing, setPressing] = useState<'prev' | 'next' | null>(null)
-  const [isSaving, setIsSaving] = useState(false)
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [syncStatus, setSyncStatus] = useState<'live' | 'reconnecting' | 'offline'>('live')
   const [paneIdx, setPaneIdx] = useState(0) // 0 = chart, 1 = chords (phone swipe)
@@ -178,75 +179,71 @@ export default function LiveSyncClient({ serviceId, userId, songs, instruments, 
     )
   }
 
-  type FlatItem = { songIdx: number; sectionIdx: number }
-  const flatList: FlatItem[] = []
-  songs.forEach((song, si) => {
-    song.sections.forEach((_, seci) => flatList.push({ songIdx: si, sectionIdx: seci }))
-  })
+  const sectionCounts = songs.map(s => s.sections.length)
 
   // session_state can point past the current chart after a shrink (chart
-  // re-uploaded with fewer songs). Clamp before ANY indexing / flat-list math,
-  // otherwise findIndex returns -1 and "next" jumps to song 0.
-  const safeSongIdx = Math.min(Math.max(0, songIdx), songs.length - 1)
+  // re-uploaded with fewer songs), so clamp before ANY indexing.
+  const { song: safeSongIdx, section: safeSectionIdx } = clampPosition(sectionCounts, { song: songIdx, section: sectionIdx })
   const currentSong = songs[safeSongIdx]
-  const safeSectionIdx = Math.min(Math.max(0, sectionIdx), (currentSong?.sections.length ?? 1) - 1)
   const currentSection = currentSong?.sections[safeSectionIdx]
+  const nextStop = stepSection(sectionCounts, { song: safeSongIdx, section: safeSectionIdx }, 1)
+  const prevStop = stepSection(sectionCounts, { song: safeSongIdx, section: safeSectionIdx }, -1)
 
-  const currentFlatIdx = flatList.findIndex(f => f.songIdx === safeSongIdx && f.sectionIdx === safeSectionIdx)
-  const nextFlat = currentFlatIdx >= 0 && currentFlatIdx < flatList.length - 1 ? flatList[currentFlatIdx + 1] : null
+  // Where we are RIGHT NOW. State only catches up on the next render, and two
+  // quick presses must each count from the one before.
+  const positionRef = useRef<LivePosition>({ song: safeSongIdx, section: safeSectionIdx })
 
-  async function pushState(newSongIdx: number, newSectionIdx: number) {
-    setIsSaving(true)
-    await getClient().from('session_state').upsert({
-      service_id: serviceId,
-      current_song_index: newSongIdx,
-      current_section_index: newSectionIdx,
-      updated_at: new Date().toISOString(),
-      updated_by: userId,
-    }, { onConflict: 'service_id' })
-    setIsSaving(false)
-  }
-
-  // Pedal / keyboard navigation — same keys as Stage View (src/lib/pedal.ts).
-  // Refs so the listener registers once and always sees the current handlers.
-  const goNextRef = useRef<() => void>(() => {})
-  const goPrevRef = useRef<() => void>(() => {})
-  useEffect(() => {
-    function handleKey(e: KeyboardEvent) {
-      const tag = (e.target as HTMLElement)?.tagName
-      if (tag === 'INPUT' || tag === 'TEXTAREA') return
-      if (isPedalNext(e)) { e.preventDefault(); goNextRef.current() }
-      else if (isPedalPrev(e)) { e.preventDefault(); goPrevRef.current() }
+  // Moves save behind the scenes, so a press never waits for the last one.
+  const [saveFailed, setSaveFailed] = useState(false)
+  const saverRef = useRef<ReturnType<typeof createPositionSaver> | null>(null)
+  function getSaver() {
+    if (!saverRef.current) {
+      saverRef.current = createPositionSaver(getClient, serviceId, userId, ok => setSaveFailed(!ok))
     }
-    window.addEventListener('keydown', handleKey)
-    return () => window.removeEventListener('keydown', handleKey)
-  }, [])
-
-  function goNext() {
-    if (!nextFlat || isSaving) return
-    setSongIdx(nextFlat.songIdx)
-    setSectionIdx(nextFlat.sectionIdx)
-    setNotesOpen(false)
-    pushState(nextFlat.songIdx, nextFlat.sectionIdx)
+    return saverRef.current
   }
 
-  function goPrev() {
-    if (currentFlatIdx <= 0 || isSaving) return
-    const prev = flatList[currentFlatIdx - 1]
-    setSongIdx(prev.songIdx)
-    setSectionIdx(prev.sectionIdx)
-    setNotesOpen(false)
-    pushState(prev.songIdx, prev.sectionIdx)
-  }  // Keep the pedal listener pointed at this render's handlers (effect, not render — lint rule).
-  useEffect(() => { goNextRef.current = goNext; goPrevRef.current = goPrev })
-
-
-  function jumpToSong(si: number) {
-    setSongIdx(si)
-    setSectionIdx(0)
-    setNotesOpen(false)
-    pushState(si, 0)
+  function show(p: LivePosition) {
+    positionRef.current = p
+    setSongIdx(p.song)
+    setSectionIdx(p.section)
   }
+
+  /** Our own move: on screen at once, then saved for everyone else. */
+  function moveTo(p: LivePosition | null) {
+    if (!p) return
+    show(p)
+    setNotesOpen(false)
+    getSaver().push(p)
+  }
+
+  // The buttons move by section, the pedal by song. While an impromptu covers
+  // the chart the buttons are hidden, so the pedal rests too; otherwise it
+  // would skip songs nobody can see.
+  const goNext = () => moveTo(stepSection(sectionCounts, positionRef.current, 1))
+  const goPrev = () => moveTo(stepSection(sectionCounts, positionRef.current, -1))
+  const jumpToSong = (si: number) => moveTo({ song: si, section: 0 })
+  usePedal(action => {
+    if (impromptu) return
+    moveTo(stepSong(sectionCounts, positionRef.current, action === 'next' ? 1 : -1))
+  })
+
+  // Quick slide + short buzz whenever Live moves, whoever moved it. Animated in
+  // place (no remount), so the beat pulse on the card keeps its phase.
+  const slideRef = useRef<HTMLDivElement | null>(null)
+  const shownRef = useRef<LivePosition>({ song: safeSongIdx, section: safeSectionIdx })
+  useEffect(() => {
+    const was = shownRef.current
+    if (was.song === safeSongIdx && was.section === safeSectionIdx) return
+    shownRef.current = { song: safeSongIdx, section: safeSectionIdx }
+    const forward = safeSongIdx > was.song || (safeSongIdx === was.song && safeSectionIdx > was.section)
+    navigator.vibrate?.(30) // Android only; iPhones don't have it
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    slideRef.current?.animate(
+      [{ transform: `translateX(${forward ? 28 : -28}px)`, opacity: 0.3 }, { transform: 'none', opacity: 1 }],
+      { duration: 150, easing: 'cubic-bezier(0, 0, 0.2, 1)' },
+    )
+  }, [safeSongIdx, safeSectionIdx])
 
   useEffect(() => {
     let retryTimeout: ReturnType<typeof setTimeout> | undefined
@@ -256,10 +253,8 @@ export default function LiveSyncClient({ serviceId, userId, songs, instruments, 
     // session_state can point past the current chart after a shrink — clamp on
     // receipt so state never holds an out-of-range index.
     const clampAndSet = (rawSong: number, rawSec: number) => {
-      const si = Math.min(Math.max(0, rawSong), songs.length - 1)
-      const seci = Math.min(Math.max(0, rawSec), (songs[si]?.sections.length ?? 1) - 1)
-      setSongIdx(si)
-      setSectionIdx(seci)
+      show(clampPosition(sectionCounts, { song: rawSong, section: rawSec }))
+      setSaveFailed(false) // back in step with everyone
     }
 
     // Catch-up: any missed moves (dropped connection, subscribe gap after SSR)
@@ -271,7 +266,8 @@ export default function LiveSyncClient({ serviceId, userId, songs, instruments, 
         .eq('service_id', serviceId)
         .single()
       if (data) {
-        clampAndSet(data.current_song_index, data.current_section_index)
+        // A move of ours that is still on its way is newer than this row.
+        if (!getSaver().busy()) clampAndSet(data.current_song_index, data.current_section_index)
         applyImpromptu(
           (data as { impromptu_library_song_id?: string | null }).impromptu_library_song_id ?? null,
           (data as { impromptu_key?: string | null }).impromptu_key ?? null,
@@ -317,6 +313,7 @@ export default function LiveSyncClient({ serviceId, userId, songs, instruments, 
           }
           if (state.updated_by === userId) return // own move, already applied locally
           if (typeof state.current_song_index === 'number' && typeof state.current_section_index === 'number') {
+            getSaver().cancel() // someone else moved: theirs is the latest
             clampAndSet(state.current_song_index, state.current_section_index)
             setNotesOpen(false)
             setSyncStatus('live')
@@ -357,7 +354,7 @@ export default function LiveSyncClient({ serviceId, userId, songs, instruments, 
     return (
       <div className="min-h-screen bg-black flex flex-col items-center justify-center gap-4 px-6 text-center">
         <p className="text-white font-semibold">No songs found in this service.</p>
-        <p className="text-zinc-500 text-sm">The chart may have been parsed incorrectly — an admin can delete and re-upload it.</p>
+        <p className="text-zinc-500 text-sm">The chart may have been parsed incorrectly. An admin can delete and re-upload it.</p>
         <Link href={`/services/${serviceId}`} className="text-purple-400 text-sm mt-2">← Back to the service</Link>
       </div>
     )
@@ -380,11 +377,12 @@ export default function LiveSyncClient({ serviceId, userId, songs, instruments, 
 
   const myInstruction = currentSection?.instructions.find(i => i.instrument === viewInstrument)
   const isMyIntro = myInstruction?.is_intro ?? false
-  const nextSectionLabel = nextFlat ? songs[nextFlat.songIdx].sections[nextFlat.sectionIdx]?.label : null
-  const nextSongTitle = nextFlat && nextFlat.songIdx !== safeSongIdx ? songs[nextFlat.songIdx]?.title : null
+  const nextSectionLabel = nextStop ? songs[nextStop.song].sections[nextStop.section]?.label ?? null : null
+  const nextSongTitle = nextStop && nextStop.song !== safeSongIdx ? songs[nextStop.song].title : null
+  const shownStatus = saveFailed ? 'offline' : syncStatus
   // Modulation heads-up: warn one section EARLY (same song only)
-  const nextKeyChange = nextFlat && nextFlat.songIdx === safeSongIdx
-    ? songs[nextFlat.songIdx].sections[nextFlat.sectionIdx]?.key_change ?? null
+  const nextKeyChange = nextStop && nextStop.song === safeSongIdx
+    ? songs[nextStop.song].sections[nextStop.section]?.key_change ?? null
     : null
 
   const hc = highContrast
@@ -392,11 +390,11 @@ export default function LiveSyncClient({ serviceId, userId, songs, instruments, 
   const fg = hc ? 'text-black' : 'text-white'
   const dim = hc ? 'text-zinc-500' : 'text-zinc-500'
   const cardBg = hc ? 'bg-zinc-100 border border-zinc-200' : 'bg-zinc-900'
-  const dimCard = hc ? 'bg-zinc-200' : 'bg-zinc-950'
+  const dimCard = hc ? 'bg-zinc-200' : 'bg-black border border-zinc-800'
   const borderB = hc ? 'border-zinc-300' : 'border-zinc-800'
 
   return (
-    <div className={`h-screen overflow-hidden ${bg} ${fg} flex flex-col select-none`}>
+    <div data-stage className={`h-screen overflow-hidden ${bg} ${fg} flex flex-col select-none`}>
 
       {/* Running order — EVERY song, FULL title (no truncation), wraps; next is ringed + tagged */}
       <div className={`border-b ${borderB} shrink-0 px-3 py-2`}>
@@ -439,11 +437,11 @@ export default function LiveSyncClient({ serviceId, userId, songs, instruments, 
           {/* Sync status */}
           <div className="flex items-center gap-1 ml-auto shrink-0">
             <div className={`w-1.5 h-1.5 rounded-full ${
-              syncStatus === 'live' ? 'bg-green-500' :
-              syncStatus === 'reconnecting' ? 'bg-amber-400 animate-pulse' : 'bg-red-500'
+              shownStatus === 'live' ? 'bg-green-500' :
+              shownStatus === 'reconnecting' ? 'bg-amber-400 animate-pulse' : 'bg-red-500'
             }`} />
             <span className={`text-[9px] font-medium ${dim}`}>
-              {syncStatus === 'live' ? 'LIVE' : syncStatus === 'reconnecting' ? 'SYNC' : 'OFF'}
+              {shownStatus === 'live' ? 'LIVE' : shownStatus === 'reconnecting' ? 'SYNC' : 'OFF'}
             </span>
           </div>
         </div>
@@ -478,7 +476,7 @@ export default function LiveSyncClient({ serviceId, userId, songs, instruments, 
           <div className="px-4 pt-3 pb-[248px] max-w-2xl mx-auto w-full">
             <div className={`mb-3 rounded-xl px-3 py-2.5 border ${hc ? 'bg-amber-100 border-amber-300' : 'bg-amber-950/60 border-amber-900'}`}>
               <p className={`text-[10px] font-bold uppercase tracking-widest ${hc ? 'text-amber-700' : 'text-amber-400'}`}>
-                ● Impromptu — shared live
+                ● Impromptu · shared live
               </p>
               <p className={`text-lg font-bold leading-tight ${fg}`}>{impromptu.title}</p>
             </div>
@@ -512,7 +510,7 @@ export default function LiveSyncClient({ serviceId, userId, songs, instruments, 
       >
       {/* sm not lg: unfolded foldables (~670–840px CSS) get both panes live */}
       <div className={hasAnyChords ? 'min-w-full sm:min-w-0 snap-center overflow-y-auto h-full' : 'flex-1 min-h-0 overflow-y-auto'}>
-      <div className="flex flex-col px-4 pt-3 pb-[248px] max-w-2xl mx-auto w-full gap-3">
+      <div ref={slideRef} className="flex flex-col px-4 pt-3 pb-[248px] max-w-2xl mx-auto w-full gap-3">
 
         <div className="flex items-center gap-2">
           <span className={`font-bold text-base leading-tight ${fg}`}>{currentSong?.title}</span>
@@ -532,13 +530,13 @@ export default function LiveSyncClient({ serviceId, userId, songs, instruments, 
           )}
         </div>
 
-        <div className="flex items-center gap-2">
-          <h3 className={`text-2xl font-black uppercase tracking-wide ${fg}`}>{currentSection?.label}</h3>
+        <div className="flex flex-wrap items-center gap-2">
+          <h3 className={`text-[32px] leading-tight font-black uppercase tracking-wide ${fg}`}>{currentSection?.label}</h3>
           {isMyIntro && (
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-orange-500 text-white animate-pulse shrink-0">YOUR INTRO</span>
+            <span className="text-[13px] font-bold px-2 py-0.5 rounded-lg bg-orange-500 text-white animate-pulse shrink-0">YOUR INTRO</span>
           )}
           {currentSection?.key_change && (
-            <span className="text-[10px] font-black px-2 py-0.5 rounded bg-amber-500 text-black shrink-0">
+            <span className="text-[13px] font-black px-2 py-0.5 rounded-lg bg-amber-500 text-black shrink-0">
               KEY → {currentSection.key_change}
             </span>
           )}
@@ -577,7 +575,7 @@ export default function LiveSyncClient({ serviceId, userId, songs, instruments, 
               />
             )}
             <p className={`relative text-[10px] font-semibold uppercase tracking-widest mb-1.5 ${dim}`}>{viewInstrument}</p>
-            <p className={`relative text-base font-semibold leading-snug ${fg}`}>{myInstruction?.text || '—'}</p>
+            <p className={`relative text-base font-semibold leading-snug ${fg}`}>{myInstruction?.text || 'Nothing written'}</p>
           </div>
         )}
 
@@ -587,7 +585,7 @@ export default function LiveSyncClient({ serviceId, userId, songs, instruments, 
             .map(instr => (
               <div key={instr.instrument} className={`rounded-xl px-3 py-2.5 flex gap-3 items-start ${dimCard}`}>
                 <span className={`text-[9px] font-bold uppercase tracking-widest shrink-0 mt-0.5 w-16 ${dim}`}>{instr.instrument}</span>
-                <span className={`text-xs leading-snug ${hc ? 'text-zinc-500' : 'text-zinc-400'}`}>{instr.text || '—'}</span>
+                <span className={`text-xs leading-snug ${hc ? 'text-zinc-500' : 'text-zinc-400'}`}>{instr.text || 'Nothing written'}</span>
               </div>
             ))}
         </div>
@@ -610,10 +608,10 @@ export default function LiveSyncClient({ serviceId, userId, songs, instruments, 
         )}
 
         {(nextSectionLabel || nextSongTitle) && (
-          <p className={`text-xs ${dim}`}>
-            Next: {nextSongTitle ? `${nextSongTitle} — ` : ''}{nextSectionLabel}
+          <p className={`text-[13px] ${dim}`}>
+            Next: {[nextSongTitle, nextSectionLabel].filter(Boolean).join(' · ')}
             {nextKeyChange && (
-              <span className="ml-1.5 text-[10px] font-black px-1.5 py-0.5 rounded bg-amber-500 text-black">
+              <span className="ml-1.5 text-[13px] font-black px-1.5 py-0.5 rounded-lg bg-amber-500 text-black">
                 KEY → {nextKeyChange}
               </span>
             )}
@@ -683,7 +681,7 @@ export default function LiveSyncClient({ serviceId, userId, songs, instruments, 
               disabled={endingImpromptu}
               className="shrink-0 rounded-xl px-4 py-3 font-semibold text-sm bg-amber-600 text-white disabled:opacity-50 active:scale-95 transition-transform"
             >
-              {endingImpromptu ? 'Ending…' : 'End impromptu — back to chart'}
+              {endingImpromptu ? 'Ending…' : 'End impromptu'}
             </button>
           </div>
         ) : (<>
@@ -716,7 +714,7 @@ export default function LiveSyncClient({ serviceId, userId, songs, instruments, 
             onPointerDown={() => setPressing('prev')}
             onPointerUp={() => { setPressing(null); goPrev() }}
             onPointerLeave={() => setPressing(null)}
-            disabled={currentFlatIdx <= 0 || isSaving}
+            disabled={!prevStop}
             className={`flex-1 rounded-xl py-3.5 font-semibold text-base disabled:opacity-30 transition-transform ${
               pressing === 'prev' ? 'scale-95' : 'scale-100'
             } ${hc ? 'bg-zinc-200 text-black' : 'bg-zinc-800 text-white'}`}
@@ -727,7 +725,7 @@ export default function LiveSyncClient({ serviceId, userId, songs, instruments, 
             onPointerDown={() => setPressing('next')}
             onPointerUp={() => { setPressing(null); goNext() }}
             onPointerLeave={() => setPressing(null)}
-            disabled={!nextFlat || isSaving}
+            disabled={!nextStop}
             className={`flex-1 rounded-xl py-3.5 font-bold text-base disabled:opacity-30 transition-transform ${
               pressing === 'next' ? 'scale-95' : 'scale-100'
             } ${hc ? 'bg-black text-white' : 'bg-white text-black'}`}

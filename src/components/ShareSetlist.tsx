@@ -186,7 +186,7 @@ export default function ShareSetlist({ serviceDate, dayOfWeek, songs, playlistUr
       }
       if (blocks.length > 0) {
         lines.push('')
-        lines.push('— Lyrics —')
+        lines.push('Lyrics')
         lines.push('')
         lines.push(blocks.join('\n\n'))
       }
@@ -227,7 +227,7 @@ export default function ShareSetlist({ serviceDate, dayOfWeek, songs, playlistUr
       </button>
 
       {open && (
-        <div className="mt-2 rounded-2xl border border-zinc-800 bg-zinc-950 p-4 space-y-3">
+        <div className="mt-2 rounded-2xl border border-zinc-800 bg-black p-4 space-y-3">
           <p className="text-[10px] font-semibold uppercase tracking-widest text-zinc-500">
             Optional notes per song
           </p>
@@ -285,7 +285,7 @@ export default function ShareSetlist({ serviceDate, dayOfWeek, songs, playlistUr
                   return (
                     <div key={s.id}>
                       <p className="text-xs font-semibold text-zinc-500">{s.title}</p>
-                      <p className="text-[11px] text-zinc-600">No chord sheet yet — no lyrics available</p>
+                      <p className="text-[11px] text-zinc-600">No chord sheet yet, so no lyrics</p>
                     </div>
                   )
                 }
@@ -300,7 +300,7 @@ export default function ShareSetlist({ serviceDate, dayOfWeek, songs, playlistUr
                             ? 'border-green-700 text-green-400'
                             : 'border-zinc-700 text-zinc-400'
                         }`}
-                        title="Copy lyrics — selected sections, or the whole song if none selected">
+                        title="Copy lyrics: selected sections, or the whole song if none selected">
                         {copiedSongId === s.id ? 'Copied ✓' : sel.size > 0 ? `Copy (${sel.size})` : 'Copy all'}
                       </button>
                       <button onClick={() => toggleAll(s.id)}
@@ -336,7 +336,7 @@ export default function ShareSetlist({ serviceDate, dayOfWeek, songs, playlistUr
           <div className="flex items-center justify-between">
             <p className={`text-[10px] ${veryLong ? 'text-amber-500' : 'text-zinc-600'}`}>
               {message.length.toLocaleString()} characters
-              {veryLong ? ' — very long; WhatsApp may truncate a shared link. Use Copy instead.' : ''}
+              {veryLong ? '. Very long: WhatsApp may cut off a shared link. Use Copy instead.' : ''}
             </p>
           </div>
 

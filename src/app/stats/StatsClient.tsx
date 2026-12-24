@@ -1,5 +1,6 @@
 'use client'
 
+import { InstinctIcon } from '@/components/InstinctIcon'
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import Avatar from '@/components/Avatar'
@@ -58,7 +59,7 @@ function agoTone(weeks: number | null): string {
 }
 
 function dateLabel(iso: string | null): string {
-  if (!iso) return '—'
+  if (!iso) return 'no date'
   return new Date(iso + 'T00:00:00').toLocaleDateString('en-GB', {
     day: 'numeric', month: 'short', year: 'numeric',
   })
@@ -153,13 +154,13 @@ export default function StatsClient({ stats, role, error }: Props) {
                     <div className="px-4 pb-4 space-y-4 border-t border-zinc-800/70 pt-3.5">
                       {!l.leader_id && (
                         <p className="text-[11px] text-zinc-600 leading-relaxed">
-                          Services with no worship leader set — mostly charts uploaded as a PDF,
+                          Services with no worship leader set, mostly charts uploaded as a PDF,
                           which never record one. Shown so the totals add up.
                         </p>
                       )}
 
                       <div className="text-[11px] text-zinc-500">
-                        {dateLabel(l.first_service)} — {dateLabel(l.last_service)}
+                        {dateLabel(l.first_service)} to {dateLabel(l.last_service)}
                       </div>
 
                       {/* Keys */}
@@ -170,7 +171,7 @@ export default function StatsClient({ stats, role, error }: Props) {
                             {l.keys.map(k => (
                               <span
                                 key={k.key}
-                                className="px-2 py-1 rounded-lg bg-zinc-950 border border-zinc-800 text-xs"
+                                className="px-2 py-1 rounded-lg bg-black border border-zinc-800 text-xs"
                               >
                                 <span className="font-semibold text-white">{k.key}</span>
                                 <span className="text-zinc-600 ml-1.5">{k.songs}</span>
@@ -211,7 +212,7 @@ export default function StatsClient({ stats, role, error }: Props) {
         <div className="flex items-center justify-between mb-3">
           <div>
             <h2 className="text-sm font-semibold text-white">Song rotation</h2>
-            <p className="text-[11px] text-zinc-600">Across every leader — when the church last sang it</p>
+            <p className="text-[11px] text-zinc-600">When the church last sang it, across every leader</p>
           </div>
           <div className="flex rounded-xl border border-zinc-800 overflow-hidden shrink-0">
             {(['stale', 'most'] as const).map(s => (
@@ -229,9 +230,7 @@ export default function StatsClient({ stats, role, error }: Props) {
         </div>
 
         <div className="relative mb-3">
-          <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-          </svg>
+          <InstinctIcon name="search" size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-600" />
           <input
             type="text"
             value={query}

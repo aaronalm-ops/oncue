@@ -35,7 +35,7 @@ function RoleBadge({ role }: { role: AppRole }) {
   }
   if (role === 'worship_leader') {
     return (
-      <span className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-indigo-900/40 text-indigo-400 border border-indigo-800/40">
+      <span className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-purple-900/40 text-purple-400 border border-purple-800/40">
         Worship Leader
       </span>
     )
@@ -232,7 +232,7 @@ export default function AdminClient({ members: initial, actorRole, actorId, serv
                           className={`text-[10px] font-medium px-2 py-0.5 rounded-full border transition-colors disabled:opacity-50 ${
                             on
                               ? 'bg-purple-900/40 text-purple-300 border-purple-800/50'
-                              : 'bg-zinc-950 text-zinc-600 border-zinc-800 active:bg-zinc-900'
+                              : 'bg-black text-zinc-600 border-zinc-800 active:bg-zinc-900'
                           }`}
                         >
                           {TEAM_LABELS[t]}

@@ -1,7 +1,11 @@
 'use client'
 
+import { useEffect, type ReactNode } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
+import { InstinctIcon } from '@/components/InstinctIcon'
+import { homeHrefFor, type UnseenChart } from '@/lib/chart-views'
+import { refreshUnseenCharts, useUnseenCharts } from '@/lib/use-unseen-charts'
 
 /**
  * Bottom tab bar — Home · Chords · Listen · Me.
@@ -28,22 +32,29 @@ const SHOW_ON: RegExp[] = [
 ]
 
 interface Props {
-  /** today's service hub when there is one, else the list */
-  homeHref: string
-  hasServiceToday: boolean
+  todayId: string | null
+  initialUnseen: UnseenChart[]
 }
 
 export const BOTTOM_NAV_HEIGHT = 64 // px, before the safe-area inset
 
-const ICONS = {
-  home: 'M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1v-9.5z',
-  chords: 'M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3',
-  listen: 'M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z',
-  me: 'M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z',
+// Home and Me use the shared Instinct family. It has no chords or microphone
+// drawing, so those two keep their own glyphs at the same 2px line weight.
+function Glyph({ d }: { d: string }) {
+  return (
+    <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={d} />
+    </svg>
+  )
 }
+const CHORDS = 'M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3'
+const LISTEN = 'M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z'
 
-function Tab({ href, active, icon, label, dot = false }: {
-  href: string; active: boolean; icon: string; label: string; dot?: boolean
+/** Amber = a chart you haven't opened. Purple = there's a service today. */
+type Dot = 'unseen' | 'today' | null
+
+function Tab({ href, active, icon, label, dot = null }: {
+  href: string; active: boolean; icon: ReactNode; label: string; dot?: Dot
 }) {
   return (
     <Link
@@ -59,13 +70,14 @@ function Tab({ href, active, icon, label, dot = false }: {
             : 'translate-y-0 bg-transparent text-zinc-500 ring-0'
         }`}
       >
-        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d={icon} />
-        </svg>
+        {icon}
         {dot && (
           <span
-            className={`absolute top-2 right-2 w-2 h-2 rounded-full ring-2 transition-colors duration-300 ${active ? 'bg-white ring-purple-600' : 'bg-purple-400 ring-black'}`}
-            aria-label="Service today"
+            className={`absolute top-2 right-2 rounded-full ring-2 transition-colors duration-300 ${
+              dot === 'unseen' ? 'w-2.5 h-2.5 bg-amber-400' : `w-2 h-2 ${active ? 'bg-white' : 'bg-purple-400'}`
+            } ${active ? 'ring-purple-600' : 'ring-black'}`}
+            role="img"
+            aria-label={dot === 'unseen' ? 'Chart not opened yet' : 'Service today'}
           />
         )}
       </span>
@@ -74,8 +86,17 @@ function Tab({ href, active, icon, label, dot = false }: {
   )
 }
 
-export default function BottomNav({ homeHref, hasServiceToday }: Props) {
+export default function BottomNav({ todayId, initialUnseen }: Props) {
   const pathname = usePathname() ?? ''
+  const unseen = useUnseenCharts(initialUnseen)
+
+  // An installed app can sit open for days: look again when it comes back.
+  useEffect(() => {
+    const onVisible = () => { if (document.visibilityState === 'visible') void refreshUnseenCharts() }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [])
+
   if (!SHOW_ON.some(r => r.test(pathname))) return null
 
   const isHome = pathname.startsWith('/services')
@@ -90,10 +111,11 @@ export default function BottomNav({ homeHref, hasServiceToday }: Props) {
       style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
     >
       <div className="max-w-lg mx-auto flex items-stretch" style={{ height: BOTTOM_NAV_HEIGHT }}>
-        <Tab href={homeHref} active={isHome} icon={ICONS.home} label="Home" dot={hasServiceToday} />
-        <Tab href="/library" active={isChords} icon={ICONS.chords} label="Chords" />
-        <Tab href="/identify" active={isListen} icon={ICONS.listen} label="Listen" />
-        <Tab href="/me" active={isMe} icon={ICONS.me} label="Me" />
+        <Tab href={homeHrefFor(todayId, unseen)} active={isHome} icon={<InstinctIcon name="home" />} label="Home"
+          dot={unseen.length > 0 ? 'unseen' : todayId ? 'today' : null} />
+        <Tab href="/library" active={isChords} icon={<Glyph d={CHORDS} />} label="Chords" />
+        <Tab href="/identify" active={isListen} icon={<Glyph d={LISTEN} />} label="Listen" />
+        <Tab href="/me" active={isMe} icon={<InstinctIcon name="profile" />} label="Me" />
       </div>
     </nav>
   )

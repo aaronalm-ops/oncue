@@ -5,6 +5,7 @@ import RegisterSW from '@/components/RegisterSW'
 import BottomNav from '@/components/BottomNav'
 import { createClient } from '@/lib/supabase/server'
 import { dubaiToday } from '@/lib/live-target'
+import { fetchUnseenCharts, type UnseenChart } from '@/lib/chart-views'
 import { Analytics } from '@vercel/analytics/next'
 
 const geist = Geist({ subsets: ['latin'], variable: '--font-geist' })
@@ -27,8 +28,7 @@ export const viewport: Viewport = {
   themeColor: '#000000',
   width: 'device-width',
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
+  // Pinch-zoom stays on here. Stage View and Live lock it in their own page.tsx.
 }
 
 /** Today's service id, for the Home tab (dot + direct landing). One tiny
@@ -44,8 +44,17 @@ async function todayServiceId(): Promise<string | null> {
   }
 }
 
+/** Charts this person hasn't opened yet, for the dot on the Home tab. */
+async function unseenCharts(): Promise<UnseenChart[]> {
+  try {
+    return (await fetchUnseenCharts(await createClient())) ?? []
+  } catch {
+    return []
+  }
+}
+
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const today = await todayServiceId()
+  const [today, unseen] = await Promise.all([todayServiceId(), unseenCharts()])
   return (
     <html lang="en" className={`${geist.variable} h-full`}>
       <body className="min-h-full font-sans antialiased">
@@ -53,7 +62,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <script dangerouslySetInnerHTML={{ __html: `window.__pwaPrompt=null;window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__pwaPrompt=e;});` }} />
         <RegisterSW />
         {children}
-        <BottomNav homeHref={today ? `/services/${today}` : '/services'} hasServiceToday={!!today} />
+        <BottomNav todayId={today} initialUnseen={unseen} />
         <Analytics />
       </body>
     </html>

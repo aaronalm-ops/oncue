@@ -197,7 +197,7 @@ export function parseChordSheet(rawLines: PositionedLine[], filename: string): P
       .replace(/\bchords?\b/gi, '')
       .trim()
       .replace(/\b\w/g, c => c.toUpperCase())
-    warnings.push('Title taken from the filename — check it')
+    warnings.push('Title taken from the filename. Check it')
   }
 
   // ---- Artist / key / bpm from the lines near the title ----
@@ -293,11 +293,11 @@ export function parseChordSheet(rawLines: PositionedLine[], filename: string): P
   const body = out.join('\n').replace(/\n{3,}/g, '\n\n').replace(/^\n+|\n+$/g, '')
 
   if (sectionCount === 0 && body) {
-    warnings.push('No section headers detected — the whole song is one block')
+    warnings.push('No section headers detected. The whole song is one block')
   }
   const chordCharCount = (body.match(/\[[^\]]+\]/g) ?? []).length
   if (body && chordCharCount === 0) {
-    warnings.push('No chords detected — check the source PDF')
+    warnings.push('No chords detected. Check the source PDF')
   }
 
   return { title, artist, key, bpm, ccli, body, sectionCount, warnings }

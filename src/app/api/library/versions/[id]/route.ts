@@ -62,7 +62,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   const sections = deriveSections(body.content)
   if (sections.length === 0) {
-    return NextResponse.json({ error: 'No sections found — add at least one "# Section" header or some content' }, { status: 400 })
+    return NextResponse.json({ error: 'No sections found. Add at least one "# Section" header or some content' }, { status: 400 })
   }
 
   const { data, error: rpcErr } = await supabase.rpc('approve_song_version', {

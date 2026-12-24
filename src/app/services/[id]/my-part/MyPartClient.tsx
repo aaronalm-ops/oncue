@@ -9,7 +9,9 @@ import PulsePrompt from '@/components/PulsePrompt'
 import PadControl from '@/components/PadControl'
 import { usePulsePref } from '@/lib/use-pulse'
 import type { SongChordsData, SongTempoData } from '@/lib/chords/service-chords'
-import { isPedalNext, isPedalPrev } from '@/lib/pedal'
+import { usePedal } from '@/lib/use-pedal'
+import { createPositionSaver } from '@/lib/session-position'
+import { InstinctIcon } from '@/components/InstinctIcon'
 
 interface Instruction { id: string; instrument: string; text: string; is_intro: boolean }
 interface Section { id: string; order_index: number; label: string; comments: string; key_change?: string | null; instructions: Instruction[] }
@@ -101,19 +103,19 @@ function SectionCard({ section, viewInstrument, hc, fg, dim, cardBg, note, isEdi
           style={{ animation: `oncue-beat ${60 / pulseBpm}s linear infinite` }}
         />
       )}
-      <div className="relative flex items-center gap-2 mb-1.5">
-        <span className={`text-sm font-bold uppercase tracking-wide ${fg}`}>{section.label}</span>
+      <div className="relative flex flex-wrap items-center gap-x-2 gap-y-1 mb-1.5">
+        <span className={`text-lg leading-tight font-bold uppercase tracking-wide ${fg}`}>{section.label}</span>
         {instr?.is_intro && (
-          <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-orange-500 text-white">INTRO</span>
+          <span className="text-[13px] font-bold px-1.5 py-0.5 rounded-lg bg-orange-500 text-white">INTRO</span>
         )}
         {section.key_change && (
-          <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-amber-500 text-black">
+          <span className="text-[13px] font-black px-1.5 py-0.5 rounded-lg bg-amber-500 text-black">
             KEY → {section.key_change}
           </span>
         )}
       </div>
 
-      <p className={`relative text-sm leading-snug ${fg}`}>{instr?.text || <span className={dim}>—</span>}</p>
+      <p className={`relative text-sm leading-snug ${fg}`}>{instr?.text || <span className={dim}>Nothing written</span>}</p>
 
       {section.comments && (
         <div className="relative mt-2">
@@ -226,7 +228,7 @@ function TempoChip({ tempo, canEdit, onSave, hc, dim }: {
           ? (hc ? 'bg-zinc-200 border-zinc-300 text-zinc-700' : 'bg-zinc-800 border-zinc-700 text-zinc-300')
           : `border-dashed ${hc ? 'border-zinc-400 text-zinc-500' : 'border-zinc-700 ' + dim}`
       }`}
-      title={canEdit ? 'Tap the beat or type a number — saved to this song for everyone' : undefined}
+      title={canEdit ? 'Tap the beat or type a number. Saved to this song for everyone' : undefined}
     >
       {tempo != null ? `${tempo} bpm` : '+ bpm'}
     </button>
@@ -267,9 +269,7 @@ function SongNoteCard({ note, isEditing, saving, hc, fg, dim, cardBg, forceCard,
           hc ? 'border-zinc-300 text-zinc-500' : 'border-zinc-800 text-zinc-600'
         }`}
       >
-        <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-        </svg>
+        <InstinctIcon name="create" size={12} />
         Note for the whole song
       </button>
     )
@@ -284,7 +284,7 @@ function SongNoteCard({ note, isEditing, saving, hc, fg, dim, cardBg, forceCard,
           style={{ animation: `oncue-beat ${60 / pulseBpm}s linear infinite` }}
         />
       )}
-      <p className={`relative text-sm font-bold uppercase tracking-wide mb-1.5 ${hc ? 'text-zinc-600' : 'text-purple-400'}`}>
+      <p className={`relative text-lg leading-tight font-bold uppercase tracking-wide mb-1.5 ${hc ? 'text-zinc-600' : 'text-purple-400'}`}>
         Whole song
       </p>
       {isEditing ? (
@@ -298,7 +298,7 @@ function SongNoteCard({ note, isEditing, saving, hc, fg, dim, cardBg, forceCard,
           <svg className="w-3 h-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
           </svg>
-          Add a note — tempo, feel, who leads
+          Add a note: tempo, feel, who leads
         </button>
       )}
     </div>
@@ -349,7 +349,7 @@ function SongBlock({ song, viewInstrument, hc, fg, dim, cardBg, notes, editingNo
       <div className="flex items-center gap-2">
         <span className={`font-bold text-sm min-w-0 truncate ${fg}`}>{song.title}</span>
         {song.scale && (
-          <span className={`text-xs font-black px-2.5 py-0.5 rounded-lg ${hc ? 'bg-black text-white' : 'bg-purple-600 text-white'}`}>
+          <span className={`shrink-0 text-[13px] font-black px-2.5 py-0.5 rounded-lg ${hc ? 'bg-black text-white' : 'bg-purple-600 text-white'}`}>
             {song.scale}{keyJourney.length > 0 ? ` → ${keyJourney.join(' → ')}` : ''}
           </span>
         )}
@@ -439,6 +439,8 @@ export default function MyPartClient({ serviceId, songs, instruments, userInstru
   const channelRef = useRef<ReturnType<ReturnType<typeof createClient>['channel']> | null>(null)
   const isLiveRef = useRef(false)
   const activeSongIdxRef = useRef(startIdx)
+  const [saveFailed, setSaveFailed] = useState(false)
+  const saverRef = useRef<ReturnType<typeof createPositionSaver> | null>(null)
   const [paneIdx, setPaneIdx] = useState(initialPane === 'chords' ? 1 : 0) // 0 = part, 1 = chords (phone swipe)
   const swipeRef = useRef<HTMLDivElement | null>(null)
 
@@ -606,20 +608,13 @@ export default function MyPartClient({ serviceId, songs, instruments, userInstru
   // Navigate to a song index and broadcast if live
   const goToSong = useCallback((idx: number) => {
     const clamped = Math.max(0, Math.min(songs.length - 1, idx))
+    activeSongIdxRef.current = clamped // two quick presses each count
     setActiveSongIdx(clamped)
     if (isLiveRef.current) {
-      // Supabase builders are lazy thenables — without .then()/await the write
-      // is never sent, so "Go Live" silently broadcast nothing. Fire-and-forget.
-      getClient().from('session_state').upsert({
-        service_id: serviceId,
-        current_song_index: clamped,
-        current_section_index: 0,
-        updated_at: new Date().toISOString(),
-        updated_by: userId,
-      }, { onConflict: 'service_id' }).then(
-        ({ error }) => { if (error) console.error('[my-part] go-live broadcast failed', error) },
-        (e) => console.error('[my-part] go-live broadcast failed', e),
-      )
+      if (!saverRef.current) {
+        saverRef.current = createPositionSaver(getClient, serviceId, userId, ok => setSaveFailed(!ok))
+      }
+      saverRef.current.push({ song: clamped, section: 0 })
     }
   }, [serviceId, songs.length, userId])
 
@@ -628,6 +623,8 @@ export default function MyPartClient({ serviceId, songs, instruments, userInstru
     if (!isLive) {
       channelRef.current?.unsubscribe()
       channelRef.current = null
+      saverRef.current?.cancel()
+      setSaveFailed(false)
       // Leaving live mode also leaves the shared impromptu view
       impromptuRef.current = null
       setImpromptu(null)
@@ -690,6 +687,8 @@ export default function MyPartClient({ serviceId, songs, instruments, userInstru
             }
             // Don't apply our own broadcasts
             if (state.updated_by === userId) return
+            saverRef.current?.cancel() // someone else moved: theirs is the latest
+            setSaveFailed(false)
             applyIndex(state.current_song_index)
           }
         )
@@ -718,27 +717,14 @@ export default function MyPartClient({ serviceId, songs, instruments, userInstru
   }, [isLive, serviceId, userId, songs.length])
 
   // Pedal / keyboard navigation. A Bluetooth page-turner pedal is just a
-  // keyboard: the common ones send Right/Left, PageDown/PageUp, Down/Up or
-  // Space. Works whether or not this phone is driving Live — the pedal moves
-  // whatever this screen is showing (used to be live-mode only, which read
-  // as "the pedal doesn't work").
-  useEffect(() => {
-    function handleKey(e: KeyboardEvent) {
-      // Don't fire when typing in an input/textarea
-      const tag = (e.target as HTMLElement)?.tagName
-      if (tag === 'INPUT' || tag === 'TEXTAREA') return
-
-      if (isPedalNext(e)) {
-        e.preventDefault()
-        goToSong(activeSongIdxRef.current + 1)
-      } else if (isPedalPrev(e)) {
-        e.preventDefault()
-        goToSong(activeSongIdxRef.current - 1)
-      }
-    }
-    window.addEventListener('keydown', handleKey)
-    return () => window.removeEventListener('keydown', handleKey)
-  }, [goToSong])
+  // keyboard (see src/lib/pedal.ts for the keys). Works whether or not this
+  // phone is driving Live: the pedal moves whatever this screen is showing.
+  // While a shared impromptu covers the chart it rests, like Prev/Next do.
+  const [lastKey, setLastKey] = useState<string | null>(null)
+  usePedal(action => {
+    if (isLive && impromptu) return
+    goToSong(activeSongIdxRef.current + (action === 'next' ? 1 : -1))
+  }, setLastKey)
 
   function toggleFullscreen() {
     if (!document.fullscreenElement) {
@@ -806,8 +792,10 @@ export default function MyPartClient({ serviceId, songs, instruments, userInstru
   // still clears this (and Live's ~110px footer) comfortably.
   const FLOAT_ROW = '156px'      // instrument pill (left) + fullscreen (right)
   const PANE_SWITCH_ROW = '134px' // Part/Chords tabs, centred
+  const KEY_READOUT_ROW = '168px' // pedal readout, centred above the tabs
   const PAD_ROW = instruments.length > 0 ? '200px' : FLOAT_ROW // pad pill, above the instrument pill
 
+  const shownStatus = saveFailed ? 'offline' : liveStatus
   const hc = highContrast
   const bg = hc ? 'bg-white' : 'bg-black'
   const fg = hc ? 'text-black' : 'text-white'
@@ -819,7 +807,7 @@ export default function MyPartClient({ serviceId, songs, instruments, userInstru
     return (
       <div className={`min-h-screen ${bg} flex flex-col items-center justify-center gap-4 px-6 text-center`}>
         <p className={`font-semibold ${fg}`}>No songs found in this service.</p>
-        <p className={dim + ' text-sm'}>The chart may have been parsed incorrectly — an admin can delete and re-upload it.</p>
+        <p className={dim + ' text-sm'}>The chart may have been parsed incorrectly. An admin can delete and re-upload it.</p>
         <Link href={`/services/${serviceId}`} className="text-purple-400 text-sm mt-2">← Back to the service</Link>
       </div>
     )
@@ -842,7 +830,7 @@ export default function MyPartClient({ serviceId, songs, instruments, userInstru
   }
 
   return (
-    <div className={`h-screen overflow-hidden ${bg} ${fg} flex flex-col`}>
+    <div data-stage className={`h-screen overflow-hidden ${bg} ${fg} flex flex-col`}>
       {/* Running order — EVERY song, FULL title, one tap to jump. Chips wrap;
           a 12-character truncation here once made the strip useless for its one
           job (knowing what's next from a music stand). Past songs fade, the
@@ -887,14 +875,14 @@ export default function MyPartClient({ serviceId, songs, instruments, userInstru
           {/* Live indicator in strip — reflects real subscription health */}
           {isLive && (
             <span className={`ml-auto shrink-0 flex items-center gap-1 text-[10px] font-bold ${
-              liveStatus === 'live' ? 'text-green-400'
-                : liveStatus === 'offline' ? 'text-red-400' : 'text-amber-400'
+              shownStatus === 'live' ? 'text-green-400'
+                : shownStatus === 'offline' ? 'text-red-400' : 'text-amber-400'
             }`}>
               <span className={`w-1.5 h-1.5 rounded-full ${
-                liveStatus === 'live' ? 'bg-green-400 animate-pulse'
-                  : liveStatus === 'offline' ? 'bg-red-500' : 'bg-amber-400 animate-pulse'
+                shownStatus === 'live' ? 'bg-green-400 animate-pulse'
+                  : shownStatus === 'offline' ? 'bg-red-500' : 'bg-amber-400 animate-pulse'
               }`} />
-              {liveStatus === 'live' ? 'LIVE' : liveStatus === 'offline' ? 'OFFLINE' : 'SYNC'}
+              {shownStatus === 'live' ? 'LIVE' : shownStatus === 'offline' ? 'OFFLINE' : 'SYNC'}
             </span>
           )}
         </div>
@@ -909,6 +897,17 @@ export default function MyPartClient({ serviceId, songs, instruments, userInstru
         hc={hc}
         bottom={PAD_ROW}
       />
+
+      {/* Pedal test readout: the last key this screen received. Nothing shows
+          until a key arrives. Sits in the band already reserved for floating
+          controls, so it never moves the chart. */}
+      {lastKey && (
+        <p className={`pointer-events-none fixed left-1/2 -translate-x-1/2 z-20 rounded-full px-2.5 py-0.5 text-[11px] font-medium whitespace-nowrap ${
+          hc ? 'bg-zinc-100 text-zinc-600' : 'bg-zinc-900 text-zinc-400'
+        }`} style={{ bottom: KEY_READOUT_ROW }}>
+          key: {lastKey}
+        </p>
+      )}
 
       {/* Floating fullscreen button */}
       <button
@@ -1005,7 +1004,7 @@ export default function MyPartClient({ serviceId, songs, instruments, userInstru
         <div className={`fixed inset-0 z-30 overflow-y-auto ${hc ? 'bg-white' : 'bg-black'} px-4 pt-6 pb-40`}>
           <div className="max-w-2xl mx-auto">
             <p className="text-[10px] font-bold uppercase tracking-widest text-amber-500 mb-1">
-              ● Impromptu — shared live
+              ● Impromptu · shared live
             </p>
             <p className={`text-lg font-bold leading-tight mb-4 ${fg}`}>{impromptu.title}</p>
             <ChordSheetViewer

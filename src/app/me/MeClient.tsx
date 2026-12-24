@@ -5,6 +5,8 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import Avatar from '@/components/Avatar'
+import { AaronMark } from '@/components/AaronMark'
+import { InstinctIcon } from '@/components/InstinctIcon'
 import { TEAM_LABELS, type AppRole, type AppTeam } from '@/lib/types'
 
 interface Props {
@@ -57,12 +59,6 @@ export default function MeClient({ role, instrument, displayName, preferredKey, 
     router.push('/auth/login')
   }
 
-  const icon = (d: string) => (
-    <svg className="w-5 h-5 text-zinc-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d={d} />
-    </svg>
-  )
-
   return (
     <div className="min-h-screen bg-black text-white">
       <div className="max-w-lg mx-auto px-4 pt-12 pb-28 space-y-6">
@@ -95,14 +91,14 @@ export default function MeClient({ role, instrument, displayName, preferredKey, 
         <div className="space-y-2">
           <Row
             href="/auth/select-instrument"
-            icon={icon('M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z')}
+            icon={<InstinctIcon name="profile" size={20} className="text-zinc-300" />}
             title="Edit profile"
             sub="Name, instrument, preferred key, teams"
           />
           {canSeeStats && (
             <Row
               href="/stats"
-              icon={icon('M9 19v-6M15 19V9M21 19V5M3 19v-2')}
+              icon={<InstinctIcon name="analytics" size={20} className="text-zinc-300" />}
               title="Stats"
               sub={isPrivileged ? 'Every worship leader' : 'Your setlists, songs and keys'}
             />
@@ -110,7 +106,7 @@ export default function MeClient({ role, instrument, displayName, preferredKey, 
           {isPrivileged && (
             <Row
               href="/admin"
-              icon={icon('M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z')}
+              icon={<InstinctIcon name="settings" size={20} className="text-zinc-300" />}
               title="Admin"
               sub="Members and roles"
             />
@@ -121,12 +117,18 @@ export default function MeClient({ role, instrument, displayName, preferredKey, 
           <Row
             onClick={signOut}
             tone="danger"
-            icon={<svg className="w-5 h-5 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" /></svg>}
+            icon={<svg className="w-5 h-5 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" /></svg>}
             title={signingOut ? 'Signing out…' : 'Sign out'}
           />
         </div>
 
-        <p className="text-center text-[11px] text-zinc-700">OnCue · worship team setlists</p>
+        <div className="flex flex-col items-center gap-3">
+          <p className="text-[11px] text-zinc-500">OnCue · worship team setlists</p>
+          <p className="flex items-center gap-2 text-[13px] leading-5 text-[#F4F6F8]">
+            <AaronMark width={32} />
+            <span>by <span className="font-medium">Aaron Almeida</span></span>
+          </p>
+        </div>
       </div>
     </div>
   )
