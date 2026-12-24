@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
+import { matchTitle } from '@/lib/chords/match-title'
 import SongPicker, { type PickedSong } from '@/components/SongPicker'
 
 interface Leader { id: string; name: string; isLeader: boolean }
@@ -23,8 +24,6 @@ interface ExistingService {
   sourceFilename: string
   songs: Array<{ id: string; title: string; scale: string | null; willLink: boolean }>
 }
-
-const normTitle = (t: string) => t.toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim()
 
 interface Props {
   leaders: Leader[]
@@ -83,13 +82,12 @@ export default function NewSetlistClient({ leaders, currentUserId }: Props) {
 
       const [{ data: svcSongs }, { data: libSongs }, leaderRes] = await Promise.all([
         supabase.from('songs').select('id, title, scale, order_index').eq('service_id', svc.id).order('order_index'),
-        supabase.from('library_songs').select('id, title'),
+        supabase.from('library_songs').select('id, title').order('created_at', { ascending: true }),
         svc.worship_leader_id
           ? supabase.from('public_profiles').select('display_name').eq('id', svc.worship_leader_id).maybeSingle()
           : Promise.resolve({ data: null }),
       ])
       if (cancelled) return
-      const libByTitle = new Set((libSongs ?? []).map(ls => normTitle(ls.title)))
       setExisting({
         id: svc.id,
         leaderId: svc.worship_leader_id ?? null,
@@ -99,7 +97,7 @@ export default function NewSetlistClient({ leaders, currentUserId }: Props) {
           id: s.id,
           title: s.title,
           scale: s.scale,
-          willLink: libByTitle.has(normTitle(s.title)),
+          willLink: matchTitle(s.title, libSongs ?? []) !== null,
         })),
       })
       setCheckingDate(false)
@@ -124,13 +122,12 @@ export default function NewSetlistClient({ leaders, currentUserId }: Props) {
       if (leaderErr) { setSaving(false); setError(leaderErr.message); return }
     }
 
-    // Link the chart's songs to library songs by normalized title (idempotent:
+    // Link the chart's songs to library songs by the shared title rules (idempotent:
     // song_links is UNIQUE(song_id); existing links are left alone).
-    const { data: libSongs } = await supabase.from('library_songs').select('id, title')
-    const libMap = new Map((libSongs ?? []).map(ls => [normTitle(ls.title), ls.id]))
+    const { data: libSongs } = await supabase.from('library_songs').select('id, title').order('created_at', { ascending: true })
     // P4: one batched upsert instead of a round-trip per song
     const links = existing.songs
-      .map(s => ({ song_id: s.id, library_song_id: libMap.get(normTitle(s.title)) }))
+      .map(s => ({ song_id: s.id, library_song_id: matchTitle(s.title, libSongs ?? [])?.song.id }))
       .filter((l): l is { song_id: string; library_song_id: string } => !!l.library_song_id)
     if (links.length > 0) {
       const { error: linkErr } = await supabase

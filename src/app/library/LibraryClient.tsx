@@ -197,7 +197,7 @@ export default function LibraryClient({ songs: initial, role, pendingUploads, at
         {canManage && (
           <ChordUploadQueue
             initialUploads={pendingUploads}
-            librarySongs={songs.map(s => ({ id: s.id, title: s.title, artist: s.artist }))}
+            librarySongs={songs.map(s => ({ id: s.id, title: s.title, artist: s.artist, created_at: s.created_at }))}
             attachIntent={attachIntent}
             onConfirmed={handleConfirmed}
           />

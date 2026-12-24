@@ -14,14 +14,11 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
   const attachSong = one(sp.attachSong)
   const attachService = one(sp.attachService)
   const attachTitle = one(sp.attachTitle)
-  const attachIntent = attachSong && attachService && attachTitle
-    ? { songId: attachSong, serviceId: attachService, title: attachTitle }
-    : null
 
   // P2: profile, song list, and pending uploads are independent — one stage.
   // P7: uploads select lists columns explicitly (draft_body can be huge and
   // the confirm cards never render it).
-  const [{ data: profile }, { data, error }, { data: uploadRows }] = await Promise.all([
+  const [{ data: profile }, { data, error }, { data: uploadRows }, { data: attachLink }] = await Promise.all([
     supabase.from('profiles').select('role').eq('id', user.id).single(),
     supabase
       .from('library_songs')
@@ -31,7 +28,13 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
       .from('chord_uploads')
       .select('id, original_filename, status, draft_title, draft_artist, draft_key, draft_bpm, section_count, warnings')
       .order('created_at', { ascending: true }),
+    attachSong
+      ? supabase.from('song_links').select('library_song_id').eq('song_id', attachSong).maybeSingle()
+      : Promise.resolve({ data: null }),
   ])
+  const attachIntent = attachSong && attachService && attachTitle
+    ? { songId: attachSong, serviceId: attachService, title: attachTitle, linkedId: attachLink?.library_song_id ?? null }
+    : null
   const role = (profile?.role ?? 'member') as AppRole
 
   // Table doesn't exist yet — SQL migration hasn't been run

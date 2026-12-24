@@ -4,7 +4,7 @@ import { createClient, getAuthUser } from '@/lib/supabase/server'
 import ChordSheetViewer from '@/components/ChordSheetViewer'
 import { effectiveSectionKeys, reorderBodyToChart } from '@/lib/chords/format'
 import { canSeeChords } from '@/lib/chords/access'
-import { normTitle } from '@/lib/chords/service-chords'
+import { displayTitle, normTitle } from '@/lib/chords/match-title'
 
 /**
  * A song's chords in the context of a service:
@@ -49,15 +49,18 @@ export default async function ServiceSongChordsPage({ params }: { params: Promis
   const norm = normTitle
   const { data: link } = await supabase
     .from('song_links')
-    .select('library_song_id')
+    .select('library_song_id, library_songs(title)')
     .eq('song_id', songId)
     .maybeSingle()
 
   let librarySongId: string | null = link?.library_song_id ?? null
   if (!librarySongId) {
-    const { data: libSongs } = await supabase.from('library_songs').select('id, title')
+    const { data: libSongs } = await supabase.from('library_songs').select('id, title').order('created_at', { ascending: true })
     librarySongId = (libSongs ?? []).find(ls => norm(ls.title) === norm(song.title))?.id ?? null
   }
+
+  const linkedSong = link?.library_songs as unknown as { title: string } | null | undefined
+  const title = displayTitle(song.title, linkedSong?.title)
 
   // Latest reviewed version (members can only see reviewed ones anyway)
   const { data: versions } = librarySongId
@@ -75,10 +78,10 @@ export default async function ServiceSongChordsPage({ params }: { params: Promis
     // W17: don't just describe the gap — hand over the one-tap attach flow
     return (
       <div className="min-h-screen bg-black text-white flex flex-col items-center justify-center gap-3 px-6 text-center">
-        <p className="font-semibold">No reviewed chords for “{song.title}” yet.</p>
+        <p className="font-semibold">No reviewed chords for “{title}” yet.</p>
         <p className="text-sm text-zinc-500">Add them now — they link back to this service automatically.</p>
         <Link
-          href={`/library?attachSong=${songId}&attachService=${id}&attachTitle=${encodeURIComponent(song.title)}`}
+          href={`/library?attachSong=${songId}&attachService=${id}&attachTitle=${encodeURIComponent(title)}`}
           className="mt-2 rounded-xl bg-purple-600 px-4 py-2 text-sm font-semibold text-white active:scale-95 transition-transform"
         >
           Add chords for this song →
@@ -134,7 +137,7 @@ export default async function ServiceSongChordsPage({ params }: { params: Promis
             </svg>
           </Link>
           <div className="min-w-0 flex-1">
-            <h1 className="text-lg font-bold truncate">{song.title}</h1>
+            <h1 className="text-lg font-bold truncate">{title}</h1>
             <p className="text-[11px] text-zinc-500">
               Arranged to this service&rsquo;s flow
               {version.bpm ? ` · ${version.bpm} bpm` : ''}

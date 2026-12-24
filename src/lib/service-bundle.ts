@@ -1,5 +1,6 @@
 import type { createClient } from '@/lib/supabase/server'
 import { canSeeChords } from '@/lib/chords/access'
+import { displayTitle } from '@/lib/chords/match-title'
 import {
   fetchServiceChords,
   resolveServiceChords,
@@ -35,6 +36,7 @@ export interface BundleSection {
 export interface BundleSong {
   id: string
   order_index: number
+  /** what the band sees: the stored chart title minus notes like "(Chorus only)" */
   title: string
   scale: string | null
   medley_group: string | null
@@ -104,6 +106,17 @@ function normaliseSongs(raw: unknown[]): BundleSong[] {
   }))
 }
 
+/** Runs AFTER chord resolution, which needs the title as stored. */
+function withDisplayTitles(
+  songs: BundleSong[],
+  links: Array<{ song_id: string; library_song_id: string }>,
+  librarySongs: Array<{ id: string; title: string }>,
+): BundleSong[] {
+  const linked = new Map(links.map(l => [l.song_id, l.library_song_id]))
+  const titles = new Map(librarySongs.map(l => [l.id, l.title]))
+  return songs.map(s => ({ ...s, title: displayTitle(s.title, titles.get(linked.get(s.id) ?? '')) }))
+}
+
 export async function fetchServiceBundle(
   supabase: Supabase,
   serviceId: string,
@@ -123,10 +136,13 @@ export async function fetchServiceBundle(
   const songs = normaliseSongs((b.songs as unknown[]) ?? [])
   const profile = (b.profile as ServiceBundle['profile']) ?? null
 
+  const links = (b.links as { song_id: string; library_song_id: string }[]) ?? []
+  const librarySongs = (b.library_songs as { id: string; title: string; tempo_bpm?: number | null }[]) ?? []
+
   const chords = canSeeChords(profile?.role)
     ? resolveServiceChords(songs, {
-        links: (b.links as { song_id: string; library_song_id: string }[]) ?? [],
-        librarySongs: (b.library_songs as { id: string; title: string; tempo_bpm?: number | null }[]) ?? [],
+        links,
+        librarySongs,
         versions: (b.versions as VersionRow[]) ?? [],
         prefs: (b.prefs as { library_song_id: string; preferred_key: string }[]) ?? [],
         maps: (b.maps as { library_song_id: string; chart_label_normalized: string; chord_section_label: string }[]) ?? [],
@@ -138,7 +154,7 @@ export async function fetchServiceBundle(
     profile,
     leader: (b.leader as ServiceBundle['leader']) ?? null,
     leaderOptions: (b.leader_options as BundleDirectoryProfile[]) ?? [],
-    songs,
+    songs: withDisplayTitles(songs, links, librarySongs),
     sessionState: (b.session_state as BundleSessionState | null) ?? null,
     impromptu: (b.impromptu as BundleImpromptu | null) ?? null,
     notes: (b.notes as NoteRow[]) ?? [],
@@ -225,7 +241,7 @@ async function fetchServiceBundleLegacy(
     profile: (profile as ServiceBundle['profile']) ?? null,
     leader: (leader as ServiceBundle['leader']) ?? null,
     leaderOptions: (leaderOptions ?? []) as BundleDirectoryProfile[],
-    songs,
+    songs: withDisplayTitles(songs, [], []),
     sessionState: (sessionState as BundleSessionState | null) ?? null,
     impromptu,
     notes: [...((sectionNotes ?? []) as NoteRow[]), ...((songNotes ?? []) as NoteRow[])],

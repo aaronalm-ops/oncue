@@ -1,5 +1,6 @@
 import type { createClient } from '@/lib/supabase/server'
 import { keyIndex } from '@/lib/chords/format'
+import { normTitle } from '@/lib/chords/match-title'
 
 /**
  * Server-side resolver: which songs in a service have reviewed chords,
@@ -7,10 +8,6 @@ import { keyIndex } from '@/lib/chords/format'
  * for chord resolution — Live Sync, My Part, and the service page all call
  * this so they can never advertise chords a pane won't show (QA #10).
  */
-
-/** Normalise a song title for fuzzy library matching. Exported so every
- *  resolution path uses identical matching. */
-export const normTitle = (t: string) => t.toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim()
 
 export interface SongChordsData {
   librarySongId: string

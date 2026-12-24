@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "test:parser": "tsx scripts/test-parser.ts",
-    "test:chords": "tsx scripts/test-chords.ts"
+    "test:chords": "tsx scripts/test-chords.ts",
+    "test:match": "tsx scripts/test-match.ts"
   },
   "dependencies": {
     "@grpc/grpc-js": "^1.14.5",

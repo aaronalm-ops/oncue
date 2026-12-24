@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { displayTitle, matchTitle, normTitle, suggestSongs } from '@/lib/chords/match-title'
 
 export interface PendingUpload {
   id: string
@@ -15,7 +16,7 @@ export interface PendingUpload {
   warnings: string[]
 }
 
-export interface MatchSuggestion { id: string; title: string; artist: string | null }
+export interface MatchSuggestion { id: string; title: string; artist: string | null; created_at?: string }
 
 interface CardState {
   upload: PendingUpload
@@ -25,6 +26,7 @@ interface CardState {
   key: string
   bpm: string
   matchId: string | null // null = create new song
+  forAttach: boolean // the PDF picked for the service song we came from
   matchTouched: boolean // user picked "Adds to" manually — stop auto-selecting
   busy: boolean
   error: string | null
@@ -35,42 +37,29 @@ interface Props {
   librarySongs: MatchSuggestion[]
 }
 
-function toCard(u: PendingUpload, suggestions: MatchSuggestion[]): CardState {
+function toCard(u: PendingUpload, target: Target, forAttach = false): CardState {
   return {
     upload: u,
-    suggestions,
+    suggestions: target.suggestions,
     title: u.draft_title ?? '',
     artist: u.draft_artist ?? '',
     key: u.draft_key ?? '',
     bpm: u.draft_bpm != null ? String(u.draft_bpm) : '',
-    matchId: suggestions.length > 0 ? suggestions[0].id : null,
+    matchId: target.matchId,
+    forAttach,
     matchTouched: false,
     busy: false,
     error: null,
   }
 }
 
-function suggestFor(title: string, songs: MatchSuggestion[]): MatchSuggestion[] {
-  const norm = (t: string) => t.toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim()
-  const target = norm(title)
-  if (!target) return []
-  return songs
-    .map(s => {
-      const n = norm(s.title)
-      const exact = n === target
-      const contains = !exact && (n.includes(target) || target.includes(n)) && Math.min(n.length, target.length) >= 5
-      return { s, score: exact ? 2 : contains ? 1 : 0 }
-    })
-    .filter(x => x.score > 0)
-    .sort((a, b) => b.score - a.score)
-    .map(x => x.s)
-    .slice(0, 5)
-}
+interface Target { matchId: string | null; suggestions: MatchSuggestion[] }
 
 export interface AttachIntent {
   songId: string // the service song to link once chords are confirmed
   serviceId: string
   title: string // the chart's title for that song (display + prefill hint)
+  linkedId: string | null // library song it is already linked to
 }
 
 export default function ChordUploadQueue({ initialUploads, librarySongs, attachIntent = null, onConfirmed }: Props & {
@@ -82,8 +71,29 @@ export default function ChordUploadQueue({ initialUploads, librarySongs, attachI
   ) => void
 }) {
   const inputRef = useRef<HTMLInputElement>(null)
+  // Oldest first: when a title is in the library twice, the oldest stands for it.
+  const oldestFirst = [...librarySongs].sort((a, b) => (a.created_at ?? '').localeCompare(b.created_at ?? ''))
+  const attachTarget = attachIntent
+    ? librarySongs.find(s => s.id === attachIntent.linkedId) ?? matchTitle(attachIntent.title, oldestFirst)?.song ?? null
+    : null
+
+  /** Which library song a PDF should add to. The PDF's own title decides; the
+   *  service song we came from is the fallback. Loose look-alikes are only
+   *  pre-selected outside "add chords", where a wrong pick would also link the
+   *  service to the wrong song. */
+  function targetFor(title: string, forAttach: boolean, fresh?: { match: MatchSuggestion | null; suggestions: MatchSuggestion[] }): Target {
+    const { match, suggestions } = fresh ?? suggestSongs(title, oldestFirst)
+    let pick = match
+    if (forAttach && attachTarget && (!match || normTitle(match.title) === normTitle(attachTarget.title))) pick = attachTarget
+    if (!pick && !attachIntent) pick = suggestions[0] ?? null
+    return {
+      matchId: pick?.id ?? null,
+      suggestions: pick ? [pick, ...suggestions.filter(s => s.id !== pick.id)] : suggestions,
+    }
+  }
+
   const [cards, setCards] = useState<CardState[]>(
-    initialUploads.map(u => toCard(u, suggestFor(u.draft_title ?? '', librarySongs)))
+    () => initialUploads.map(u => toCard(u, targetFor(u.draft_title ?? '', false)))
   )
   const [progress, setProgress] = useState<{ current: number; total: number } | null>(null)
   const [uploadErrors, setUploadErrors] = useState<string[]>([])
@@ -110,12 +120,17 @@ export default function ChordUploadQueue({ initialUploads, librarySongs, attachI
     try {
       const { createClient: createBrowserClient } = await import('@/lib/supabase/client')
       const supabase = createBrowserClient()
-      const norm = (t: string) => t.toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim()
-      const { data: libs } = await supabase.from('library_songs').select('id, title')
-      let libId = (libs ?? []).find(ls => norm(ls.title) === norm(attachIntent.title))?.id ?? null
+      let libId = attachIntent.linkedId
+      if (!libId) {
+        const { data: libs, error: libErr } = await supabase
+          .from('library_songs').select('id, title').order('created_at', { ascending: true })
+        // Can't see the library? Stop here rather than add a song it may already have.
+        if (libErr) { console.error('library lookup failed', libErr.message); return }
+        libId = matchTitle(attachIntent.title, libs ?? [])?.song.id ?? null
+      }
       if (!libId) {
         const { data: created, error } = await supabase
-          .from('library_songs').insert({ title: attachIntent.title }).select('id').single()
+          .from('library_songs').insert({ title: displayTitle(attachIntent.title) }).select('id').single()
         if (error || !created) { console.error('create song failed', error?.message); return }
         libId = created.id
       }
@@ -145,12 +160,12 @@ export default function ChordUploadQueue({ initialUploads, librarySongs, attachI
   function changeTitle(id: string, title: string) {
     setCards(prev => prev.map(c => {
       if (c.upload.id !== id) return c
-      const suggestions = suggestFor(title, librarySongs)
+      const target = targetFor(title, c.forAttach)
       return {
         ...c,
         title,
-        suggestions,
-        matchId: c.matchTouched ? c.matchId : (suggestions[0]?.id ?? null),
+        suggestions: target.suggestions,
+        matchId: c.matchTouched ? c.matchId : target.matchId,
       }
     }))
   }
@@ -184,8 +199,9 @@ export default function ChordUploadQueue({ initialUploads, librarySongs, attachI
           errs.push(`${files[i].name}: ${data.error ?? 'Upload failed'}`)
         } else {
           const u = data.upload as PendingUpload
-          const sugg = (data.suggestions ?? []) as MatchSuggestion[]
-          setCards(prev => [...prev, toCard(u, sugg)])
+          const forAttach = !!attachIntent && files.length === 1
+          const target = targetFor(u.draft_title ?? '', forAttach, { match: data.match ?? null, suggestions: data.suggestions ?? [] })
+          setCards(prev => [...prev, toCard(u, target, forAttach)])
         }
       } catch {
         errs.push(`${files[i].name}: network error`)

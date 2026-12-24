@@ -10,7 +10,7 @@ export default function UploadButton() {
   const [errors, setErrors] = useState<string[]>([])
   const [notices, setNotices] = useState<string[]>([])
   // W6: a successful merge should hand you the next step, not a silent refresh
-  const [successes, setSuccesses] = useState<{ name: string; serviceId: string; songs: number; merged: boolean }[]>([])
+  const [successes, setSuccesses] = useState<{ name: string; serviceId: string; songs: number; merged: boolean; matches: { chart: string; library: string }[] }[]>([])
   const router = useRouter()
 
   async function handleFiles(e: React.ChangeEvent<HTMLInputElement>) {
@@ -37,12 +37,12 @@ export default function UploadButton() {
         errs.push(`${files[i].name}: ${data.error ?? 'Upload failed'}`)
       } else {
         if (data.service_id) {
-          oks.push({ name: files[i].name, serviceId: data.service_id, songs: data.songs ?? 0, merged: !!data.replaced })
+          oks.push({ name: files[i].name, serviceId: data.service_id, songs: data.songs ?? 0, merged: !!data.replaced, matches: data.matches ?? [] })
         }
         if (data.replaced && data.notes_restored > 0) {
           notes.push(`${files[i].name}: ${data.notes_restored} personal note${data.notes_restored === 1 ? '' : 's'} preserved`)
         }
-        if (data.warning) notes.push(`${files[i].name}: ${data.warning}`)
+        for (const w of data.warnings ?? []) notes.push(`${files[i].name}: ${w}`)
       }
     }
 
@@ -81,12 +81,21 @@ export default function UploadButton() {
       {successes.length > 0 && (
         <div className="mt-1 space-y-0.5">
           {successes.map((s, i) => (
-            <p key={i} className="text-xs text-green-400">
-              {s.merged ? 'Chart merged' : 'Chart uploaded'} ({s.songs} songs) —{' '}
-              <Link href={`/services/${s.serviceId}`} className="underline underline-offset-2 font-semibold">
-                view service →
-              </Link>
-            </p>
+            <div key={i} className="text-xs text-green-400">
+              <p>
+                {s.merged ? 'Chart merged' : 'Chart uploaded'} ({s.songs} songs).{' '}
+                <Link href={`/services/${s.serviceId}`} className="underline underline-offset-2 font-semibold">
+                  View service →
+                </Link>
+              </p>
+              {s.matches.length > 0 && (
+                <ul className="mt-1 space-y-0.5 text-zinc-400">
+                  {s.matches.map((m, mi) => (
+                    <li key={mi}>Matched &ldquo;{m.chart}&rdquo; → {m.library}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
           ))}
         </div>
       )}

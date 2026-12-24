@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient, getAuthUser } from '@/lib/supabase/server'
 import type { PositionedLine } from '@/lib/chords/extract'
 import { parseChordSheet } from '@/lib/chords/parse'
+import { suggestSongs } from '@/lib/chords/match-title'
 
 // Chord contributions are open to every signed-in member (v6):
 // uploading and correcting is crowd work; approval remains the quality gate.
@@ -112,31 +113,9 @@ export async function POST(request: NextRequest) {
     .single()
   if (insErr) return NextResponse.json({ error: insErr.message }, { status: 500 })
 
-  // Suggest library matches by normalised title
-  const suggestions = await suggestMatches(supabase, row.draft_title ?? '')
+  const { data: songs } = await supabase
+    .from('library_songs').select('id, title, artist').order('created_at', { ascending: true })
+  const { match, suggestions } = suggestSongs(row.draft_title ?? '', songs ?? [])
 
-  return NextResponse.json({ upload: row, suggestions })
-}
-
-function normalizeTitle(t: string): string {
-  return t.toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim()
-}
-
-async function suggestMatches(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  title: string,
-) {
-  const { data: songs } = await supabase.from('library_songs').select('id, title, artist')
-  if (!songs || !title) return []
-  const target = normalizeTitle(title)
-  return songs
-    .map(s => {
-      const n = normalizeTitle(s.title)
-      const exact = n === target
-      const contains = !exact && (n.includes(target) || target.includes(n)) && Math.min(n.length, target.length) >= 5
-      return { ...s, score: exact ? 2 : contains ? 1 : 0 }
-    })
-    .filter(s => s.score > 0)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 5)
+  return NextResponse.json({ upload: row, match, suggestions })
 }
