@@ -59,7 +59,7 @@ export default function ChordsPane({ songTitle, chartLabels, chords, songScale, 
         else next[key] = previous
         return next
       })
-      setMapError(`Couldn't save the "${chartLabel}" mapping — try again`)
+      setMapError(`Couldn't save the "${chartLabel}" mapping. Try again`)
     }
   }
 
@@ -241,7 +241,7 @@ export default function ChordsPane({ songTitle, chartLabels, chords, songScale, 
           </span>
           <span className={`text-[10px] leading-tight ${hc ? 'text-zinc-500' : 'text-zinc-500'}`}>
             {hint.mode === 'capo'
-              ? `capo up — chords shown in ${shownKey}`
+              ? `chords shown in ${shownKey}`
               : `play in ${shownKey}, sounds in ${actualKey}`}
           </span>
         </div>
@@ -269,24 +269,24 @@ export default function ChordsPane({ songTitle, chartLabels, chords, songScale, 
               className={`rounded-xl px-3 py-2.5 border ${
                 isCurrent
                   ? 'border-purple-500 ' + (hc ? 'bg-purple-50' : 'bg-zinc-900')
-                  : (hc ? 'border-zinc-200 bg-zinc-100' : 'border-zinc-800/60 bg-zinc-950')
+                  : (hc ? 'border-zinc-200 bg-zinc-100' : 'border-zinc-800 bg-black')
               }`}
             >
-              <div className="flex items-center gap-1.5 mb-1">
-                <p className={`text-[10px] font-bold uppercase tracking-widest ${
+              <div className="flex flex-wrap items-center gap-1.5 mb-1">
+                <p className={`font-bold uppercase tracking-wide ${isCurrent ? 'text-xl leading-tight' : 'text-[13px]'} ${
                   isCurrent ? 'text-purple-400' : (hc ? 'text-zinc-600' : 'text-zinc-500')
                 }`}>
                   {sec.label}
                 </p>
                 {sec.wholeSong && (
-                  <span className={`shrink-0 text-[9px] font-semibold px-1.5 py-0.5 rounded ${
+                  <span className={`shrink-0 text-[13px] font-semibold px-1.5 py-0.5 rounded-lg ${
                     hc ? 'bg-zinc-200 text-zinc-600' : 'bg-zinc-800 text-zinc-500'
                   }`}>
                     whole sheet
                   </span>
                 )}
                 {modMarkerHere && (
-                  <span className="shrink-0 text-[9px] font-black px-1.5 py-0.5 rounded bg-amber-500 text-black">
+                  <span className="shrink-0 text-[13px] font-black px-1.5 py-0.5 rounded-lg bg-amber-500 text-black">
                     {modSigned < 0 ? '↓' : '↑'} KEY {modShownKey}
                   </span>
                 )}
@@ -309,7 +309,7 @@ export default function ChordsPane({ songTitle, chartLabels, chords, songScale, 
                   {chordSectionLabels.map(l => <option key={l} value={l}>{l}</option>)}
                 </select>
               ) : (
-                <p className={`text-xs ${hc ? 'text-zinc-400' : 'text-zinc-700'}`}>—</p>
+                <p className={`text-xs ${hc ? 'text-zinc-400' : 'text-zinc-500'}`}>No chords here</p>
               )}
             </div>
           )
@@ -322,7 +322,7 @@ export default function ChordsPane({ songTitle, chartLabels, chords, songScale, 
             </p>
             {mapped!.leftovers.map(s => (
               <div key={s.order_index} className="mb-2">
-                <p className={`text-[10px] font-bold uppercase tracking-widest mb-0.5 ${hc ? 'text-zinc-500' : 'text-zinc-600'}`}>{s.label}</p>
+                <p className={`text-[13px] font-bold uppercase tracking-wide mb-0.5 ${hc ? 'text-zinc-500' : 'text-zinc-600'}`}>{s.label}</p>
                 <ChordSheet body={transpose(s.content)} highContrast={hc} compact textScale={textScale} />
               </div>
             ))}
@@ -343,7 +343,7 @@ export default function ChordsPane({ songTitle, chartLabels, chords, songScale, 
       >
         <span className={`text-[9px] font-bold uppercase tracking-widest ${hc ? 'text-zinc-500' : 'text-zinc-500'}`}>Key</span>
         <span className={`text-sm font-black ${hc ? 'text-black' : 'text-white'}`}>
-          {canTranspose ? (prefPinned ? (shownKey ?? '—') : 'Auto') : '—'}
+          {canTranspose ? (prefPinned ? (shownKey ?? 'Auto') : 'Auto') : 'None'}
         </span>
       </button>
 
@@ -390,7 +390,7 @@ export default function ChordsPane({ songTitle, chartLabels, chords, songScale, 
 
               <div>
                 <p className={`text-[10px] font-bold uppercase tracking-widest mb-2 ${hc ? 'text-zinc-500' : 'text-zinc-500'}`}>
-                  Text size — or pinch the sheet with two fingers
+                  Text size (or pinch the sheet)
                 </p>
                 <div className="flex items-center gap-3">
                   <span className={`shrink-0 text-[10px] font-bold ${hc ? 'text-zinc-600' : 'text-zinc-500'}`}>A</span>

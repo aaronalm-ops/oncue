@@ -140,7 +140,7 @@ export default function EditSetlistClient({ serviceId, serviceDate, leaders, ini
             onChange={e => { setLeaderId(e.target.value); setDirty(true) }}
             className="mt-1 w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-purple-600"
           >
-            <option value="">Unassigned — set later</option>
+            <option value="">Unassigned (set later)</option>
             {leaders.map(l => (
               <option key={l.id} value={l.id}>{l.name}{l.isLeader ? ' ★' : ''}</option>
             ))}

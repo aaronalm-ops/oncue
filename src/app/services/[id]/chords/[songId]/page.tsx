@@ -1,4 +1,5 @@
 import { redirect, notFound } from 'next/navigation'
+import { InstinctIcon } from '@/components/InstinctIcon'
 import Link from 'next/link'
 import { createClient, getAuthUser } from '@/lib/supabase/server'
 import ChordSheetViewer from '@/components/ChordSheetViewer'
@@ -132,9 +133,7 @@ export default async function ServiceSongChordsPage({ params }: { params: Promis
           <Link href="/"
             className="w-8 h-8 rounded-full bg-zinc-900 border border-zinc-800 flex items-center justify-center shrink-0 active:bg-zinc-800 transition-colors"
             aria-label="Home">
-            <svg className="w-4 h-4 text-zinc-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
-            </svg>
+            <InstinctIcon name="home" size={16} className="text-zinc-400" />
           </Link>
           <div className="min-w-0 flex-1">
             <h1 className="text-lg font-bold truncate">{title}</h1>
@@ -164,7 +163,7 @@ export default async function ServiceSongChordsPage({ params }: { params: Promis
 
         {reordered.matched === 0 && (
           <p className="mb-3 text-[11px] text-amber-500/90">
-            Couldn&rsquo;t match the chart&rsquo;s section names to this sheet — showing it as written.
+            Couldn&rsquo;t match the chart&rsquo;s section names to this sheet, so it is shown as written.
           </p>
         )}
         {reordered.unmatched.length > 0 && reordered.matched > 0 && (

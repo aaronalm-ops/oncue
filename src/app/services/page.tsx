@@ -4,22 +4,25 @@ import UploadButton from '@/components/UploadButton'
 import ServicesClient from './ServicesClient'
 import ProfileCompletionModal from '@/components/ProfileCompletionModal'
 import Link from 'next/link'
+import { dubaiToday } from '@/lib/live-target'
+import { fetchUnseenCharts } from '@/lib/chart-views'
 import type { AppRole, AppTeam } from '@/lib/types'
 
 export default async function ServicesPage() {
   const supabase = await createClient()
 
   const user = await getAuthUser(supabase)
-  // Profile and the services list don't depend on each other — one round trip
-  // instead of two (perf).
-  const [{ data: profile }, { data: services }] = await Promise.all([
+  const today = dubaiToday()
+  // None of these depend on each other: one round trip instead of three (perf).
+  const [{ data: profile }, { data: services }, unseen] = await Promise.all([
     supabase
       .from('profiles').select('role, instrument, display_name, teams, profile_completed_at').eq('id', user!.id).single(),
     supabase
       .from('services')
-      .select('id, service_date, day_of_week, source_filename, worship_leader_id')
+      .select('id, service_date, day_of_week, worship_leader_id')
       .order('service_date', { ascending: false })
       .limit(50), // P7: ~6 months of history is plenty for the list
+    fetchUnseenCharts(supabase),
   ])
   const role = (profile?.role ?? 'member') as AppRole
   const isPrivileged = role === 'master' || role === 'admin'
@@ -32,9 +35,17 @@ export default async function ServicesPage() {
   const leaderIds = [...new Set(
     (services ?? []).map(s => (s as { worship_leader_id?: string | null }).worship_leader_id).filter(Boolean),
   )] as string[]
-  const { data: leaderProfiles } = leaderIds.length
-    ? await supabase.from('public_profiles').select('id, display_name').in('id', leaderIds)
-    : { data: [] as { id: string; display_name: string | null }[] }
+  // Song count for the hero card: the next service, i.e. the last one in this
+  // newest-first list that is still today or later.
+  const nextId = (services ?? []).filter(s => s.service_date >= today).at(-1)?.id
+  const [{ data: leaderProfiles }, songs] = await Promise.all([
+    leaderIds.length
+      ? supabase.from('public_profiles').select('id, display_name').in('id', leaderIds)
+      : Promise.resolve({ data: [] as { id: string; display_name: string | null }[] }),
+    nextId
+      ? supabase.from('songs').select('id', { count: 'exact', head: true }).eq('service_id', nextId).neq('in_chart', false)
+      : Promise.resolve({ count: 0 }),
+  ])
   const leaderName = new Map((leaderProfiles ?? []).map(p => [p.id, p.display_name]))
   const leaders: Record<string, { name: string | null }> = {}
   for (const s of services ?? []) {
@@ -50,7 +61,7 @@ export default async function ServicesPage() {
         <div className="flex items-center justify-between mb-8">
           {/* Wordmark = home. On a service day, / jumps straight into today. */}
           <Link href="/" className="flex items-center gap-3 active:opacity-70 transition-opacity" aria-label="Home">
-            <div className="w-9 h-9 bg-zinc-950 rounded-xl border border-purple-900/40 flex items-center justify-center">
+            <div className="w-9 h-9 bg-surface rounded-xl border border-purple-900/40 flex items-center justify-center">
               <Logo className="w-6 h-6" />
             </div>
             <h1 className="text-xl font-bold tracking-tight">OnCue</h1>
@@ -65,8 +76,10 @@ export default async function ServicesPage() {
           services={services ?? []}
           isPrivileged={isPrivileged}
           canCreateSetlist={['master', 'admin', 'worship_leader'].includes(role)}
-          todayStr={new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(new Date())}
+          todayStr={today}
           leaders={leaders}
+          songCounts={nextId ? { [nextId]: songs.count ?? 0 } : {}}
+          initialUnseen={unseen ?? []}
         />
       </div>
 

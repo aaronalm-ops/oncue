@@ -186,8 +186,8 @@ export default function NewSetlistClient({ leaders, currentUserId }: Props) {
   async function save() {
     setError(null)
     if (!date) { setError('Pick a service date'); return }
-    if (!dayOfWeek) { setError('Services are on Thursdays and Saturdays — pick one of those dates'); return }
-    if (existing) { setError('This date already has a service — use the options above.'); return }
+    if (!dayOfWeek) { setError('Services are on Thursdays and Saturdays. Pick one of those dates'); return }
+    if (existing) { setError('This date already has a service. Use the options above.'); return }
     if (songs.length === 0) { setError('Add at least one song'); return }
 
     setSaving(true)
@@ -240,7 +240,7 @@ export default function NewSetlistClient({ leaders, currentUserId }: Props) {
               <label className="text-[10px] font-semibold uppercase tracking-widest text-zinc-500">Worship leader</label>
               <select value={leaderId} onChange={e => setLeaderId(e.target.value)}
                 className="mt-1 w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-purple-600">
-                <option value="">Unassigned — set later</option>
+                <option value="">Unassigned (set later)</option>
                 {leaders.map(l => (
                   <option key={l.id} value={l.id}>{l.name}{l.isLeader ? ' ★' : ''}</option>
                 ))}
@@ -253,7 +253,7 @@ export default function NewSetlistClient({ leaders, currentUserId }: Props) {
             <div className="rounded-2xl border border-amber-800/60 bg-amber-950/40 p-4 space-y-3">
               <p className="text-sm text-amber-300 font-semibold">
                 {date && `This date already has a service`}
-                {existing.leaderName ? ` — led by ${existing.leaderName}` : ''}
+                {existing.leaderName ? `, led by ${existing.leaderName}` : ''}
               </p>
               <p className="text-xs text-zinc-400">
                 {existing.songs.length} song{existing.songs.length === 1 ? '' : 's'}
@@ -276,7 +276,7 @@ export default function NewSetlistClient({ leaders, currentUserId }: Props) {
                     <button
                       onClick={() => { setAdoptMode(true); setDeclinedAdopt(false) }}
                       className="flex-1 rounded-xl bg-amber-600 px-4 py-2.5 text-sm font-semibold text-white active:scale-95 transition-transform">
-                      Yes — use its songs
+                      Yes, use its songs
                     </button>
                     <button
                       onClick={() => setDeclinedAdopt(true)}
@@ -287,8 +287,8 @@ export default function NewSetlistClient({ leaders, currentUserId }: Props) {
                   {declinedAdopt && (
                     <p className="text-[11px] text-zinc-500 leading-relaxed">
                       Each date holds exactly one service. If this is a different service, pick another
-                      date above. If the existing one is wrong, delete it from the Services page first —
-                      then come back and create fresh.
+                      date above. If the existing one is wrong, ask an admin to open it and delete it at the
+                      bottom of its page, then come back and create fresh.
                     </p>
                   )}
                 </div>
@@ -304,7 +304,7 @@ export default function NewSetlistClient({ leaders, currentUserId }: Props) {
                   Songs from the chart
                 </label>
                 <button onClick={() => setAdoptMode(false)} className="text-[11px] text-zinc-500 underline underline-offset-2">
-                  Cancel — back to new setlist
+                  Back to new setlist
                 </button>
               </div>
               {existing.songs.map((s, i) => (
@@ -312,16 +312,16 @@ export default function NewSetlistClient({ leaders, currentUserId }: Props) {
                   <span className="text-[10px] text-zinc-600 w-4 shrink-0">{i + 1}</span>
                   <span className="flex-1 min-w-0 text-sm truncate">{s.title}</span>
                   {s.scale && (
-                    <span className="shrink-0 text-[10px] font-black px-1.5 py-0.5 rounded bg-purple-600 text-white">{s.scale}</span>
+                    <span className="shrink-0 text-[10px] font-black px-1.5 py-0.5 rounded-lg bg-purple-600 text-white">{s.scale}</span>
                   )}
                   <span className={`shrink-0 text-[10px] font-semibold ${s.willLink ? 'text-green-500' : 'text-zinc-600'}`}
-                    title={s.willLink ? 'Will link to the chord library' : 'No library song with this title yet — upload chords later'}>
+                    title={s.willLink ? 'Will link to the chord library' : 'No library song with this title yet. Upload chords later'}>
                     {s.willLink ? 'links' : 'no chords yet'}
                   </span>
                 </div>
               ))}
               <p className="text-[11px] text-zinc-600">
-                The chart stays exactly as uploaded — this only attaches the worship leader,
+                The chart stays exactly as uploaded. This only attaches the worship leader,
                 links songs to the chord library, and saves the leader&rsquo;s arrangement memory.
               </p>
             </div>
@@ -351,7 +351,7 @@ export default function NewSetlistClient({ leaders, currentUserId }: Props) {
                     className="w-12 bg-zinc-800 border border-zinc-700 rounded-lg px-1.5 py-1 text-xs text-center text-white placeholder:text-zinc-600 focus:outline-none focus:border-purple-600"
                   />
                   {!s.hasChords && (
-                    <span className="shrink-0 text-[10px] font-semibold text-amber-500" title="No chord sheet yet — upload one later">needs chords</span>
+                    <span className="shrink-0 text-[10px] font-semibold text-amber-500" title="No chord sheet yet. Upload one later">needs chords</span>
                   )}
                   <button onClick={() => move(i, -1)} disabled={i === 0} className="text-zinc-500 disabled:opacity-20 px-1">↑</button>
                   <button onClick={() => move(i, 1)} disabled={i === songs.length - 1} className="text-zinc-500 disabled:opacity-20 px-1">↓</button>
@@ -371,7 +371,7 @@ export default function NewSetlistClient({ leaders, currentUserId }: Props) {
           ) : (
             <button onClick={save} disabled={saving || (!!existing && !declinedAdopt)}
               className="w-full py-3 rounded-xl bg-purple-600 text-white text-sm font-semibold disabled:opacity-40 active:scale-95 transition-transform">
-              {saving ? 'Creating…' : existing ? 'Date taken — answer above or pick another' : 'Create setlist'}
+              {saving ? 'Creating…' : existing ? 'Date taken: answer above or pick another' : 'Create setlist'}
             </button>
           )}
           <p className="text-[11px] text-zinc-600">

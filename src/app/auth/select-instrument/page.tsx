@@ -43,8 +43,8 @@ export default function SelectInstrumentPage() {
   const activeInstrument = selected || currentInstrument || ''
   const mode = instrumentTransposeMode(activeInstrument)
   const keyHint =
-    mode === 'keyboard' ? 'The key you like to play — we’ll show the keyboard transpose number for each song.'
-      : mode === 'capo' ? 'The shape key you like — we’ll show the capo position for each song.'
+    mode === 'keyboard' ? 'The key you like to play. We’ll show the keyboard transpose number for each song.'
+      : mode === 'capo' ? 'The shape key you like. We’ll show the capo position for each song.'
         : 'Leave as “Actual” unless you read chords in a fixed key.'
 
   function toggleTeam(t: AppTeam) {

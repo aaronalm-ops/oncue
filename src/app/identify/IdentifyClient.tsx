@@ -124,7 +124,7 @@ export default function IdentifyClient({ target, backHref, stt }: Props) {
     if (err) {
       // Always visible — a silent console.error here cost a whole test session.
       setError(err.message?.includes('does not exist')
-        ? 'Song matching isn’t set up on the database yet — run supabase/v21_identify.sql.'
+        ? 'Song matching isn’t set up on the database yet. Run supabase/v21_identify.sql.'
         : `Matching failed: ${err.message}`)
       return
     }
@@ -253,7 +253,7 @@ export default function IdentifyClient({ target, backHref, stt }: Props) {
       fd.append('sampleRate', String(WAV_RATE))
       const res = await fetch('/api/identify/transcribe', { method: 'POST', body: fd })
       if (res.status === 501) {
-        setVoiceNote('no transcription key — using browser voice')
+        setVoiceNote('no transcription key, using browser voice')
         return
       }
       if (!res.ok) {
@@ -515,7 +515,7 @@ export default function IdentifyClient({ target, backHref, stt }: Props) {
       p_library_song_id: chosen.library_song_id,
       p_key: goKey,
     })
-    if (err) { console.error('[identify] set_impromptu', err); setError('Couldn’t go live — try again.'); setGoing(false); return }
+    if (err) { console.error('[identify] set_impromptu', err); setError('Couldn’t go live. Try again.'); setGoing(false); return }
     router.push(`/services/${target.id}/live`)
   }
 
@@ -541,7 +541,7 @@ export default function IdentifyClient({ target, backHref, stt }: Props) {
         <p className="text-zinc-500 text-sm mt-1">
           {target
             ? <>Goes live on <span className="text-zinc-300">{target.isToday ? 'today’s service' : `${target.label}’s service`}</span>.</>
-            : 'No service yet — you can still open the chords.'}
+            : 'No service yet. You can still open the chords.'}
         </p>
 
         {/* The button */}
@@ -562,7 +562,7 @@ export default function IdentifyClient({ target, backHref, stt }: Props) {
               listening ? 'bg-purple-600 ring-purple-400/60' : 'bg-gradient-to-br from-purple-600 via-purple-700 to-purple-950 ring-purple-500/40'
             }`}>
               {listening ? (
-                <span className="w-9 h-9 rounded-md bg-white" />
+                <span className="w-9 h-9 rounded-lg bg-white" />
               ) : (
                 <svg className="w-12 h-12 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z" />
@@ -575,7 +575,7 @@ export default function IdentifyClient({ target, backHref, stt }: Props) {
             {phase === 'words' && `Listening for words · 0:${String(secs).padStart(2, '0')}`}
             {phase === 'listening' && `Listening · 0:${String(secs).padStart(2, '0')}`}
             {phase === 'idle' && (srSupported ? 'Tap to listen' : 'Voice isn’t available in this browser')}
-            {phase === 'done' && (clipsPending > 0 ? 'Working out the words…' : top ? 'Here’s what I heard' : 'Nothing matched — try again closer to the singer')}
+            {phase === 'done' && (clipsPending > 0 ? 'Working out the words…' : top ? 'Here’s what I heard' : 'Nothing matched. Try again closer to the singer')}
           </p>
           {(transcript || interim) && (
             <p className="mt-2 text-center text-xs text-zinc-500 italic leading-relaxed max-w-xs">
@@ -605,7 +605,7 @@ export default function IdentifyClient({ target, backHref, stt }: Props) {
                 </span>
               </div>
             ) : keyDetectOff ? (
-              <p className="text-[11px] text-zinc-600">Key detection off — {keyDetectOff}</p>
+              <p className="text-[11px] text-zinc-600">Key detection off: {keyDetectOff}</p>
             ) : phase === 'key' ? (
               <p className="text-[11px] text-zinc-600">Hearing the key first (4s), then the words…</p>
             ) : phase === 'listening' ? (
@@ -641,7 +641,7 @@ export default function IdentifyClient({ target, backHref, stt }: Props) {
                       </p>
                     </div>
                     {c.stored_key && (
-                      <span className="shrink-0 text-[10px] font-black px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-300">
+                      <span className="shrink-0 text-[10px] font-black px-1.5 py-0.5 rounded-lg bg-zinc-800 text-zinc-300">
                         sheet in {c.stored_key}
                       </span>
                     )}
@@ -661,7 +661,7 @@ export default function IdentifyClient({ target, backHref, stt }: Props) {
         {error && <p className="mb-6 text-center text-sm text-amber-500">{error}</p>}
 
         {/* Typed fallback — iOS without voice, or a leader who just announced the title */}
-        <div className="rounded-2xl bg-zinc-950 border border-zinc-800/60 p-4">
+        <div className="rounded-2xl bg-black border border-zinc-800/60 p-4">
           <p className="text-[11px] font-semibold uppercase tracking-widest text-zinc-600 mb-2">Or type a lyric or title</p>
           <form onSubmit={e => { e.preventDefault(); searchTyped() }} className="flex gap-2">
             <input
@@ -680,7 +680,7 @@ export default function IdentifyClient({ target, backHref, stt }: Props) {
       {/* Confirm sheet */}
       {chosen && (
         <div
-          className="fixed left-0 right-0 z-50 border-t border-zinc-800 bg-zinc-950/95 backdrop-blur px-4 pt-3 pb-4"
+          className="fixed left-0 right-0 z-50 border-t border-zinc-800 bg-zinc-900/95 backdrop-blur px-4 pt-3 pb-4"
           // sits on top of the bottom tab bar, never under it
           style={{ bottom: `calc(${BOTTOM_NAV_HEIGHT}px + env(safe-area-inset-bottom))` }}
         >
@@ -712,7 +712,7 @@ export default function IdentifyClient({ target, backHref, stt }: Props) {
               </button>
             </div>
             {detected && goKey === detected.label && (
-              <p className="mt-1 text-[11px] text-zinc-500">Detected from the room — change it if the leader moved.</p>
+              <p className="mt-1 text-[11px] text-zinc-500">Detected from the room. Change it if the leader moved.</p>
             )}
 
             <div className="mt-3 flex gap-2">

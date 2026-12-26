@@ -97,7 +97,7 @@ export default function RegisterSW() {
     return (
       <div className="fixed bottom-4 left-4 right-4 z-50 bg-zinc-900 border border-purple-800 rounded-2xl px-4 py-3 shadow-xl shadow-purple-950/40">
         <div className="flex items-start gap-3">
-          <div className="w-9 h-9 bg-zinc-950 rounded-xl border border-purple-900/40 flex items-center justify-center shrink-0 mt-0.5">
+          <div className="w-9 h-9 bg-surface rounded-xl border border-purple-900/40 flex items-center justify-center shrink-0 mt-0.5">
             <Logo className="w-6 h-6" />
           </div>
           <div className="flex-1 min-w-0">
@@ -120,7 +120,7 @@ export default function RegisterSW() {
   if (installEvent) {
     return (
       <div className="fixed bottom-4 left-4 right-4 z-50 bg-zinc-900 border border-purple-800 rounded-2xl px-4 py-3 flex items-center gap-3 shadow-xl shadow-purple-950/40">
-        <div className="w-9 h-9 bg-zinc-950 rounded-xl border border-purple-900/40 flex items-center justify-center shrink-0">
+        <div className="w-9 h-9 bg-surface rounded-xl border border-purple-900/40 flex items-center justify-center shrink-0">
           <Logo className="w-6 h-6" />
         </div>
         <div className="flex-1 min-w-0">
@@ -144,7 +144,7 @@ export default function RegisterSW() {
     return (
       <div className="fixed bottom-4 left-4 right-4 z-50 bg-zinc-900 border border-purple-800 rounded-2xl px-4 py-3 shadow-xl shadow-purple-950/40">
         <div className="flex items-start gap-3">
-          <div className="w-9 h-9 bg-zinc-950 rounded-xl border border-purple-900/40 flex items-center justify-center shrink-0 mt-0.5">
+          <div className="w-9 h-9 bg-surface rounded-xl border border-purple-900/40 flex items-center justify-center shrink-0 mt-0.5">
             <Logo className="w-6 h-6" />
           </div>
           <div className="flex-1">

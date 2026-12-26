@@ -37,8 +37,8 @@ export default function ProfileCompletionModal({ userId, instrument, initialName
 
   const mode = instrumentTransposeMode(instrument)
   const keyHint =
-    mode === 'keyboard' ? 'The key you like to play — we’ll show the keyboard transpose per song.'
-      : mode === 'capo' ? 'The shape key you like — we’ll show the capo per song.'
+    mode === 'keyboard' ? 'The key you like to play. We’ll show the keyboard transpose per song.'
+      : mode === 'capo' ? 'The shape key you like. We’ll show the capo per song.'
         : 'Leave as “Actual” unless you read chords in a fixed key.'
 
   function later() {
@@ -68,7 +68,7 @@ export default function ProfileCompletionModal({ userId, instrument, initialName
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 p-4">
-      <div className="w-full max-w-sm bg-zinc-950 border border-zinc-800 rounded-2xl p-5 space-y-4 max-h-[90vh] overflow-y-auto">
+      <div className="w-full max-w-sm bg-black border border-zinc-800 rounded-2xl p-5 space-y-4 max-h-[90vh] overflow-y-auto">
         <div>
           <h2 className="text-lg font-bold text-white">Finish your profile</h2>
           <p className="mt-1 text-zinc-500 text-sm">Two quick things so charts show the way you play.</p>

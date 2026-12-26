@@ -127,7 +127,7 @@ export default function PadControl({ targetKey, bpm, hc, bottom }: Props) {
   }
 
   const holding = on && !key && playingKey   // song has no key; still sounding the last one
-  const label = on ? (key ?? playingKey ?? '—') : 'Pad'
+  const label = on ? (key ?? playingKey ?? 'On') : 'Pad'
   const toneName = PAD_TONES.find(t => t.id === tone)?.name ?? ''
 
   const pillOn = 'bg-purple-600 border-purple-500 text-white'
@@ -179,7 +179,7 @@ export default function PadControl({ targetKey, bpm, hc, bottom }: Props) {
                 <p className={`text-[11px] font-semibold uppercase tracking-widest ${hc ? 'text-zinc-500' : 'text-zinc-500'}`}>Pad</p>
                 <p className={`text-sm font-semibold truncate ${hc ? 'text-black' : 'text-white'}`}>
                   {on
-                    ? <>{key ?? playingKey ?? '—'}{holding && <span className="opacity-60"> · holding</span>}{bpm ? <span className="opacity-60"> · {bpm} bpm</span> : null}</>
+                    ? <>{key ?? playingKey ?? 'No key'}{holding && <span className="opacity-60"> · holding</span>}{bpm ? <span className="opacity-60"> · {bpm} bpm</span> : null}</>
                     : key ? <span className="opacity-60">{key}{bpm ? ` · ${bpm} bpm` : ''}</span> : <span className="opacity-60">No key on this song</span>}
                 </p>
               </div>
@@ -228,7 +228,7 @@ export default function PadControl({ targetKey, bpm, hc, bottom }: Props) {
             </div>
 
             <p className={`text-[11px] mb-4 ${hc ? 'text-zinc-500' : 'text-zinc-500'}`}>
-              {toneName} plays from this phone — plug it into the desk and keep the screen on.
+              {toneName} plays from this phone. Plug it into the desk and keep the screen on.
             </p>
 
             <button

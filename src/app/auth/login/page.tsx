@@ -23,8 +23,8 @@ export default function LoginPage() {
         {/* Logo mark */}
         <div className="flex flex-col items-center gap-4">
           <div className="relative">
-            <div className="absolute inset-0 rounded-3xl blur-2xl opacity-40 bg-purple-600 scale-110" />
-            <div className="relative w-20 h-20 bg-zinc-950 rounded-3xl border border-purple-900/50 flex items-center justify-center shadow-2xl">
+            <div className="absolute inset-0 rounded-2xl blur-2xl opacity-40 bg-purple-600 scale-110" />
+            <div className="relative w-20 h-20 bg-surface rounded-2xl border border-purple-900/50 flex items-center justify-center shadow-2xl">
               <Logo className="w-14 h-14" />
             </div>
           </div>

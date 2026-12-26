@@ -1,5 +1,6 @@
 'use client'
 
+import { InstinctIcon } from '@/components/InstinctIcon'
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -88,7 +89,7 @@ export default function VersionEditorClient({ songId, songTitle, version, pdfUrl
     }
     setDirty(false)
     try { localStorage.removeItem(draftKey) } catch { /* noop */ }
-    setNotice(version.reviewed_at ? 'Saved. Approval reset — re-approve to publish the changes.' : 'Saved.')
+    setNotice(version.reviewed_at ? 'Saved. Approval reset: re-approve to publish the changes.' : 'Saved.')
     return true
   }
 
@@ -137,9 +138,7 @@ export default function VersionEditorClient({ songId, songTitle, version, pdfUrl
           onClick={e => { if (dirty && !window.confirm('You have unsaved changes. Leave anyway?')) e.preventDefault() }}
           className="w-8 h-8 rounded-full bg-zinc-900 border border-zinc-800 flex items-center justify-center shrink-0"
           aria-label="Home">
-          <svg className="w-4 h-4 text-zinc-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
-          </svg>
+          <InstinctIcon name="home" size={16} className="text-zinc-400" />
         </Link>
         <div className="flex-1 min-w-0">
           <p className="text-sm font-bold truncate">{songTitle}</p>
@@ -168,7 +167,7 @@ export default function VersionEditorClient({ songId, songTitle, version, pdfUrl
       {!content.trim() && pdfUrl && (
         <div className="shrink-0 bg-amber-950/60 border-b border-amber-900 px-4 py-2">
           <p className="text-[11px] text-amber-300">
-            This PDF is a scan (a picture) — there is no text inside it to read automatically.
+            This PDF is a scan (a picture). There is no text inside it to read automatically.
             Open the PDF{' '}
             <a href={pdfUrl} target="_blank" rel="noopener noreferrer" className="underline">in a new tab</a>{' '}
             and type or paste the chords into the editor, then approve.
@@ -200,13 +199,13 @@ export default function VersionEditorClient({ songId, songTitle, version, pdfUrl
             onChange={e => onEdit(e.target.value)}
             spellCheck={false}
             placeholder={'# Verse 1\n[G]Praise Him you [C]heavens…\n\n(paste chords here for scanned PDFs)'}
-            className="flex-1 min-h-0 w-full resize-none bg-zinc-950 border border-zinc-800 rounded-xl p-3 font-mono text-[13px] leading-relaxed text-zinc-100 placeholder:text-zinc-700 focus:outline-none focus:border-purple-700"
+            className="flex-1 min-h-0 w-full resize-none bg-surface border border-zinc-800 rounded-xl p-3 font-mono text-[13px] leading-relaxed text-zinc-100 placeholder:text-zinc-700 focus:outline-none focus:border-purple-700"
           />
         </div>
 
         {/* Preview */}
         <div className={`h-full min-h-0 overflow-y-auto px-4 pb-3 lg:block ${pane === 'preview' ? 'block' : 'hidden'}`}>
-          <div className="bg-zinc-950 border border-zinc-800 rounded-xl p-4">
+          <div className="bg-surface border border-zinc-800 rounded-xl p-4">
             <ChordSheet body={content} />
           </div>
         </div>
