@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import ChordSheet from '@/components/ChordSheet'
-import { ALL_KEYS, deriveSections, effectiveSectionKeys, keyAtOffset, keyIndex, mapChartSectionsToChords, normalizeSectionLabelFull, semitonesBetween, transposeBody, transposeHint } from '@/lib/chords/format'
+import { ALL_KEYS, deriveSections, effectiveSectionKeys, isKeyChangeLabel, keyAtOffset, keyIndex, mapChartSectionsToChords, normalizeSectionLabelFull, semitonesBetween, transposeBody, transposeHint } from '@/lib/chords/format'
 import type { SongChordsData } from '@/lib/chords/service-chords'
 
 interface Props {
@@ -257,9 +257,10 @@ export default function ChordsPane({ songTitle, chartLabels, chords, songScale, 
           const isCurrent = currentSectionIdx === i
           const modDelta = modDeltaAt(i)
           const modMarkerHere = chartKeyChanges?.[i] ?? null // change happens AT this section
-          const modSigned = modDelta > 6 ? modDelta - 12 : modDelta
+          // Arrow = the move from the section before, since changes add up
+          const modStep = (modDelta - (i > 0 ? modDeltaAt(i - 1) : 0) + 12) % 12
           // What this section sounds/reads as, in the user's current view key
-          const modShownKey = modDelta !== 0 && canTranspose
+          const modShownKey = effKeys && canTranspose
             ? keyAtOffset(shownKey ?? storedKey!, modDelta)
             : modMarkerHere
           return (
@@ -287,7 +288,7 @@ export default function ChordsPane({ songTitle, chartLabels, chords, songScale, 
                 )}
                 {modMarkerHere && (
                   <span className="shrink-0 text-[13px] font-black px-1.5 py-0.5 rounded-lg bg-amber-500 text-black">
-                    {modSigned < 0 ? '↓' : '↑'} KEY {modShownKey}
+                    {modStep > 6 ? '↓' : '↑'} KEY {modShownKey}
                   </span>
                 )}
               </div>
@@ -297,7 +298,7 @@ export default function ChordsPane({ songTitle, chartLabels, chords, songScale, 
                     ? transposeBody(sec.content, storedKey!, keyAtOffset(shownKey ?? storedKey!, modDelta))
                     : transpose(sec.content)}
                   highContrast={hc} compact textScale={textScale} />
-              ) : canMapSections && chordSectionLabels.length > 0 ? (
+              ) : isKeyChangeLabel(sec.label) ? null : canMapSections && chordSectionLabels.length > 0 ? (
                 <select
                   defaultValue=""
                   onChange={e => { if (e.target.value) saveMapping(sec.label, e.target.value) }}

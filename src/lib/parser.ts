@@ -72,12 +72,20 @@ function extractUrls(text: string): string[] {
 //   CHORUS (+1)              +n / -n, wrapped
 //   KEY CHANGE A             a marker on its own row becomes a visible
 //                            "KEY CHANGE" step in the flow
+//   TRANSPOSE +2             also -1, UP 2, DOWN 1, 2, TO A, A, or +1 TRANSPOSE;
+//                            on its own row it stays as a "TRANSPOSE" step
+//   TRANSPOSE                with the amount in COMMENTS ("+1 Transpose", "+1", "A")
 //
 // The change applies from that section to the end of the song, unless a later
 // marker changes it again (e.g. back to the original key). Relative markers
-// resolve against the song's SCALE; if the scale is missing they're ignored.
+// count from the key in force at that point, so they add up through the song;
+// with no known key they're ignored.
 // The marker is stripped from the label (so chord-sheet matching stays clean)
 // but left verbatim in comments (humans read those).
+//
+// Comments are often one cell merged over several sections, describing the plan
+// in prose. A merged comment, or any comment that says TRANSPOSE, only counts
+// when it is nothing but the marker.
 // ============================================================
 
 /** "A", "BB", "f#", "Abm" → canonical "A" / "Bb" / "F#" / "Abm", or null. */
@@ -99,39 +107,103 @@ const KC_REL_AFTER_KEY_RE = /KEY(?:\s*CHANGE)?\s*[:\-–]?\s*(?:(UP|DOWN)\s+(\d{
 // Strip forms (label only): the marker plus any wrapping brackets / dangling dash.
 const KC_STRIP_RE = new RegExp(
   '\\s*[-–]?\\s*[(\\[]?\\s*(?:' +
-  '(?:NEW\\s+)?KEY(?:\\s*CHANGE)?(?:\\s+(?:OF|TO))?\\s*[:\\-–]?\\s*[A-G][#♯bB♭]?[mM]?' +
+  '(?:NEW\\s+)?KEY(?:\\s*CHANGE)?(?:\\s+(?:OF|TO))?\\s*[:\\-–]?\\s*[A-G][#♯bB♭]?[mM]?(?![A-Za-z0-9#♯])' +
+  '|KEY\\s*CHANGE\\s*[:\\-–]?\\s*[(\\[]?\\s*(?:(?:UP|DOWN)\\s+|[+-]\\s*)\\d{1,2}(?:\\s+TO\\s+[A-G][#♯bB♭]?[mM]?(?![A-Za-z0-9#♯]))?' +
   '|(?:UP|DOWN)\\s+\\d{1,2}' +
   '|[+-]\\s*\\d{1,2}' +
   ')\\s*[)\\]]?\\s*',
   'i',
 )
 
-function keyChangeIn(text: string, songScale: string | null): string | null {
-  if (!text) return null
-  const abs = text.match(KC_ABS_RE)
-  if (abs) {
-    const key = normalizeKeyToken(abs[1])
-    if (key) return key
-  }
-  const rel = text.match(KC_REL_WRAPPED_RE) ?? text.match(KC_REL_AFTER_KEY_RE)
-  if (rel && songScale && keyIndex(songScale) !== null) {
-    const dirWord = rel[1]?.toUpperCase()
-    const n = parseInt(rel[2] ?? rel[4] ?? '', 10)
-    const sign = dirWord ? (dirWord === 'UP' ? 1 : -1) : (rel[3] === '+' ? 1 : -1)
-    if (Number.isFinite(n) && n >= 1 && n <= 11) return keyAtOffset(songScale, sign * n)
-  }
-  return null
+// TRANSPOSE wording. A bare number or key letter must end the marker, so
+// "TRANSPOSE 2X", "TRANSPOSE A BIT" and "TRANSPOSE AND BUILD" never trigger.
+const TR_END = '(?=\\s*(?:\\.?\\s*$|[)\\],\\-–]))'
+const TR_SIGNED = '(?:(?:UP|DOWN)\\s*|[+\\-–−]\\s*)\\d{1,2}(?!\\d|\\s*X\\b|\\s*TIMES\\b)'
+const TR_KEY = `(?:(?:THE\\s+)?(?:NEW\\s+)?KEY\\s*(?:OF|TO)?\\s*[:\\-–]?\\s*)?["'“‘]?([A-G][#♯b♭]?m?)["'”’]?${TR_END}`
+const TR_RE = new RegExp(
+  '[(\\[]?\\s*\\bTRANSPOSE\\b\\s*:?\\s*(?:[-–]\\s+(?=[A-Z("\'“‘]))?[(\\[]?\\s*(?:' +
+  `(${TR_SIGNED})(?:\\s*[(\\[]?\\s*TO\\s+${TR_KEY})?` +  // 1 amount, 2 key
+  `|(?:(?:(?:UP|DOWN)\\s+)?TO\\s+)?${TR_KEY}` +          // 3 key
+  `|(\\d{1,2})${TR_END}` +                               // 4 bare amount = up
+  ')\\s*[)\\]]?',
+  'i',
+)
+// "+1 TRANSPOSE": the sign must stand alone, so "VERSE-2 TRANSPOSE" is safe.
+const TR_PREFIX_RE = /(?:^|[\s(\[])((?:(?:UP|DOWN)\s+|[+\-–−])\d{1,2})\s*TRANSPOSE\b\s*[)\]]?/i
+const TR_BARE_RE = /^[^A-Za-z0-9]*TRANSPOSE[^A-Za-z0-9]*$/i
+
+/** "+2" / "UP 2" / "2" → 2, "-1" / "DOWN 1" → -1; 0 when out of range. */
+function parseAmount(raw: string): number {
+  const n = parseInt(raw.match(/\d+/)?.[0] ?? '', 10)
+  if (!(n >= 1 && n <= 11)) return 0
+  return /^\s*(?:DOWN|[-–−])/i.test(raw) ? -n : n
 }
 
-/** Detect a key-change marker on a section row; clean the label if it carried it. */
-export function extractKeyChange(label: string, comments: string, songScale: string | null): { label: string; key_change: string | null } {
-  const fromLabel = keyChangeIn(label, songScale)
-  if (fromLabel) {
-    const cleaned = label.replace(KC_STRIP_RE, ' ').replace(/\s{2,}/g, ' ').trim()
-    // A marker on its own row stays visible as an explicit flow step
-    return { label: cleaned || 'KEY CHANGE', key_change: fromLabel }
+function shiftKey(from: string | null, semitones: number): string | null {
+  return from && semitones !== 0 && keyIndex(from) !== null ? keyAtOffset(from, semitones) : null
+}
+
+function keyChangeIn(text: string, keyInForce: string | null): string | null {
+  if (!text) return null
+  const tr = text.match(TR_RE)
+  // A named key always beats an amount
+  for (const named of [tr?.[2] ?? tr?.[3], text.match(KC_ABS_RE)?.[1]]) {
+    const key = named ? normalizeKeyToken(named) : null
+    if (key) return key
   }
-  return { label, key_change: keyChangeIn(comments, songScale) }
+  const amount = tr?.[1] ?? tr?.[4] ?? text.match(TR_PREFIX_RE)?.[1]
+  if (amount) return shiftKey(keyInForce, parseAmount(amount))
+  const rel = text.match(KC_REL_WRAPPED_RE) ?? text.match(KC_REL_AFTER_KEY_RE)
+  return rel ? shiftKey(keyInForce, parseAmount(rel[1] ? `${rel[1]} ${rel[2]}` : `${rel[3]}${rel[4]}`)) : null
+}
+
+function stripMarker(text: string): string {
+  const tidy = (s: string) => s.replace(/\s{2,}/g, ' ').trim()
+  let rest = text.replace(TR_RE, ' ').replace(TR_PREFIX_RE, ' ')
+  if (rest === text) return tidy(text.replace(KC_STRIP_RE, ' '))
+  if (KC_ABS_RE.test(rest)) rest = rest.replace(KC_STRIP_RE, ' ')
+  return tidy(rest).replace(/^[\s\-–:,]+|[\s\-–:,]+$/g, '')
+}
+
+/** Nothing but marker wording: "+1 Transpose" yes, "TRANSPOSE +2 IN BETWEEN…" no. */
+function isOnlyMarker(text: string): boolean {
+  const rest = text.replace(TR_RE, ' ').replace(TR_PREFIX_RE, ' ').replace(KC_STRIP_RE, ' ')
+  return !/[A-Za-z0-9]/.test(rest)
+}
+
+/** The label is just the word TRANSPOSE: the amount is expected in the comments. */
+function isBareTranspose(label: string): boolean {
+  return TR_BARE_RE.test(label)
+}
+
+/**
+ * Detect a key-change marker on a section row; clean the label if it carried it.
+ * `keyInForce` is the sounding key just before this row. `sharedComment` = the
+ * comment cell is merged over several sections.
+ */
+export function extractKeyChange(
+  label: string,
+  comments: string,
+  keyInForce: string | null,
+  sharedComment = false,
+): { label: string; key_change: string | null } {
+  const fromLabel = keyChangeIn(label, keyInForce)
+  if (fromLabel) {
+    // A marker on its own row stays visible as an explicit flow step
+    return { label: stripMarker(label) || (/TRANSPOSE/i.test(label) ? 'TRANSPOSE' : 'KEY CHANGE'), key_change: fromLabel }
+  }
+  if (isBareTranspose(label)) {
+    // The amount alone is enough here: "+1", "UP 2", "A". Excel stores a typed
+    // "+1" as the number 1, which reads as up 1.
+    const amount = `TRANSPOSE ${comments}`
+    if (isOnlyMarker(amount)) {
+      const key = keyChangeIn(amount, keyInForce)
+      if (key) return { label, key_change: key }
+    }
+  }
+  const mustBeOnlyMarker = sharedComment || /\bTRANSPOSE\b/i.test(comments)
+  if (mustBeOnlyMarker && !isOnlyMarker(comments)) return { label, key_change: null }
+  return { label, key_change: keyChangeIn(comments, keyInForce) }
 }
 
 function parseTitleScale(raw: string): { title: string; scale: string | null } {
@@ -179,6 +251,24 @@ export async function parseChart(buffer: any, filename: string): Promise<ParseRe
 
   const instruments = instrumentCols.map(i => i.name)
 
+  // --- Merged comment cells ---
+  // ExcelJS repeats a merged value on every row it covers. Relative changes add
+  // up, so one written marker must count once: on the TRANSPOSE row(s) it covers,
+  // else on the first section it covers.
+  const mergeMaster = (cell: ExcelJS.Cell): string | null => (cell.isMerged ? cell.master.address : null)
+  const mergedComments = new Map<string, { rows: number; hasTransposeRow: boolean }>()
+  if (commentsCol > 0) {
+    ws.eachRow({ includeEmpty: false }, (row, rowNum) => {
+      const label = cellText(row.getCell(structureCol).value)
+      const master = mergeMaster(row.getCell(commentsCol))
+      if (rowNum === 1 || !label || !master) return
+      const seen = mergedComments.get(master) ?? { rows: 0, hasTransposeRow: false }
+      seen.rows++
+      if (isBareTranspose(label)) seen.hasTransposeRow = true
+      mergedComments.set(master, seen)
+    })
+  }
+
   // --- Walk rows ---
   const songs: ParsedSong[] = []
   let currentSong: ParsedSong | null = null
@@ -188,6 +278,8 @@ export async function parseChart(buffer: any, filename: string): Promise<ParseRe
   let currentMedley: string | null = null
   let medleyRemaining = 0
   let songIndex = 0
+  let keyInForce: string | null = null // sounding key at this point of the current song
+  let countedComments = new Set<string>() // merged comments already read in this song
 
   ws.eachRow({ includeEmpty: false }, (row, rowNum) => {
     if (rowNum === 1) return
@@ -230,6 +322,8 @@ export async function parseChart(buffer: any, filename: string): Promise<ParseRe
         sections: [],
       }
       songs.push(currentSong)
+      keyInForce = scale
+      countedComments = new Set()
 
       if (medleyRemaining === 0) currentMedley = null
       return
@@ -240,7 +334,17 @@ export async function parseChart(buffer: any, filename: string): Promise<ParseRe
       const rawLabel = cellText(row.getCell(structureCol).value) // preserve original case
       const comments = commentsCol > 0 ? cellText(row.getCell(commentsCol).value) : ''
       // Mid-song key change marker (label preferred, comments accepted)
-      const { label, key_change } = extractKeyChange(rawLabel, comments, currentSong.scale)
+      const master = commentsCol > 0 ? mergeMaster(row.getCell(commentsCol)) : null
+      const merged = master ? mergedComments.get(master) : undefined
+      const sharedComment = (merged?.rows ?? 0) > 1
+      const commentCounts = !sharedComment
+        || (merged!.hasTransposeRow ? isBareTranspose(rawLabel) : !countedComments.has(master!))
+      if (master) countedComments.add(master)
+      const { label, key_change: found } = extractKeyChange(rawLabel, commentCounts ? comments : '', keyInForce, sharedComment)
+      // A label cell merged down over several rows is one marker too
+      const labelCell = row.getCell(structureCol)
+      const key_change = labelCell.isMerged && Number(labelCell.master.row) !== rowNum ? null : found
+      if (key_change) keyInForce = key_change
 
       // Collect inline URLs into the current song
       const inlineUrls: string[] = []

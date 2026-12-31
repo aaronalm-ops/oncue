@@ -169,6 +169,15 @@ export function isWholeSongLabel(label: string): boolean {
     || /^song$/.test(full)
 }
 
+/**
+ * Is this chart row only a key change ("TRANSPOSE", "KEY CHANGE")? Nobody sings
+ * it, so no chord sheet has a section for it and it needs no mapping. Accepts
+ * leftovers like "Transpose +2" for charts saved before the parser read them.
+ */
+export function isKeyChangeLabel(label: string): boolean {
+  return /^(transpose|key change)( (to|up|down|of|key|[a-g][b]?m?|\d{1,2}))*$/.test(normalizeSectionLabelFull(label))
+}
+
 export function normalizeSectionLabelFull(label: string): string {
   return label
     .toLowerCase()
@@ -393,6 +402,11 @@ export function reorderBodyToChart(
         }
         out.push('')
         matched++
+        continue
+      }
+      // A key change row has no chords of its own: keep it as a step, with its cue
+      if (isKeyChangeLabel(chartLabel)) {
+        out.push(`# ${chartLabel}${keyCue}`, '')
         continue
       }
       unmatched.push(chartLabel)

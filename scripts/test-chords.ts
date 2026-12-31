@@ -239,6 +239,20 @@ async function main() {
   check(rm.body.includes('[A]Up [E]high'), 'modulated section transposed by the interval')
   check(rm.body.includes('[G]Up [D]high'), 'earlier repeat of the same section stays in base key')
 
+  // ---- Key change rows (no lyrics of their own) ----
+  console.log('\nkey change rows')
+  const { isKeyChangeLabel } = await import('../src/lib/chords/format')
+  check(['TRANSPOSE', 'KEY CHANGE', 'Transpose +2', 'Transpose to Bb'].every(isKeyChangeLabel), 'recognised as key change rows')
+  check(!['CHORUS', 'TRANSPOSE CHORUS', 'KEYS SOLO', 'BRIDGE 2'].some(isKeyChangeLabel), 'real sections are not')
+  const rt = reorderBodyToChart(modBody, ['VERSE', 'TRANSPOSE', 'CHORUS'], {
+    keyChanges: [null, 'A', null],
+    storedKey: 'G',
+    songKey: 'G',
+  })
+  check(rt.unmatched.length === 0, 'not reported as missing chords')
+  check(rt.body.includes('# TRANSPOSE · KEY UP 2'), 'stays as a step with its cue')
+  check(rt.body.includes('[A]Up [E]high'), 'the chorus after it moves up')
+
   console.log(failures === 0 ? '\nAll chord checks passed.' : `\n${failures} chord check(s) FAILED.`)
   process.exit(failures === 0 ? 0 : 1)
 }
